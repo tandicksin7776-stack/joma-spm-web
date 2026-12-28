@@ -35,7 +35,7 @@ function hasGatewayAuth(reqHeaders?: Headers): boolean {
   return Boolean((process.env.AI_GATEWAY_API_KEY || "").trim() || getRuntimeOidcToken(reqHeaders));
 }
 
-export function getAiStatus(reqHeaders?: Headers): AiStatusInfo {
+export function getAiStatus(): AiStatusInfo {
   if (getDirectKey()) {
     return {
       configured: true,
@@ -43,7 +43,7 @@ export function getAiStatus(reqHeaders?: Headers): AiStatusInfo {
       model: (process.env.GEMINI_MODEL || DEFAULT_DIRECT_MODEL).trim(),
     };
   }
-  if (hasGatewayAuth(reqHeaders)) {
+  if ((process.env.AI_GATEWAY_API_KEY || "").trim()) {
     return {
       configured: true,
       provider: "vercel-ai-gateway",

@@ -1,9 +1,9 @@
 import { connection, NextResponse } from "next/server";
 import { getAiStatus } from "@/lib/gemini";
 
-export async function GET(req: Request) {
+export async function GET() {
   await connection();
-  return NextResponse.json(getAiStatus(req.headers), {
+  return NextResponse.json(getAiStatus(), {
     headers: { "Cache-Control": "no-store" },
   });
 }
