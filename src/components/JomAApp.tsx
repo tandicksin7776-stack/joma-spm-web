@@ -1,0 +1,772 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { BookOpen, Cloud, HardDrive, Pin, Target, Timer } from "lucide-react";
+import {
+  buildPageTokenMap,
+  fetchSubjectNotes,
+  fetchSubjectQuestions,
+  getNotesList,
+  makeMcqSet,
+  pickSubjective,
+} from "@/lib/data";
+import { markSubjectiveOffline, normalizeQKey } from "@/lib/grader";
+import { extractPdfPages } from "@/lib/pdf";
+import {
+  DEFAULT_PROGRESS,
+  chapterStatKey,
+  hydrateFromCloudIfNewer,
+  loadProgress,
+  saveProgress,
+} from "@/lib/storage";
+import { isCloudEnabled } from "@/lib/supabase";
+import type {
+  ChapterNote,
+  Difficulty,
+  ExamRecord,
+  Letter,
+  LoadedPdf,
+  Manifest,
+  MarkResult,
+  McqQuestion,
+  NavTab,
+  PracticeMode,
+  ProgressState,
+  SubjectMeta,
+} from "@/lib/types";
+import { BuilderSidebar } from "./BuilderSidebar";
+import { MistakesView } from "./MistakesView";
+import { MockExamView } from "./MockExamView";
+import { NotesView } from "./NotesView";
+import { type ActiveQuizSession, PracticeView } from "./PracticeView";
+
+interface JomAAppProps {
+  manifest: Manifest;
+}
+
+export function JomAApp({ manifest }: JomAAppProps) {
+  const subjects = manifest.subjects;
+  const [activeTab, setActiveTab] = useState<NavTab>("practice");
+
+  // Builder state
+  const [subjectSlug, setSubjectSlug] = useState<string>(subjects[0].slug);
+  const subject: SubjectMeta =
+    subjects.find((s) => s.slug === subjectSlug) || subjects[0];
+  const [form, setForm] = useState<string>(
+    subject.forms.includes("Form 4") ? "Form 4" : subject.forms[0]
+  );
+  const [chapter, setChapter] = useState<string>("");
+  const [mode, setMode] = useState<PracticeMode>("mcq");
+  const [count, setCount] = useState<number>(5);
+  const [difficulty, setDifficulty] = useState<Difficulty>("All");
+  const [source, setSource] = useState<"syllabus" | "textbook">("syllabus");
+  const [topic, setTopic] = useState<string>("");
+
+  // Client-side DELIMa PDF state
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [pdfMeta, setPdfMeta] = useState<LoadedPdf | null>(null);
+  const [pageFrom, setPageFrom] = useState<number>(1);
+  const [pageTo, setPageTo] = useState<number>(10);
+
+  // Active Practice session state
+  const [session, setSession] = useState<ActiveQuizSession | null>(null);
+  const [answers, setAnswers] = useState<Record<number, Letter>>({});
+  const [elapsedDone, setElapsedDone] = useState<number | null>(null);
+  const [markResult, setMarkResult] = useState<MarkResult | null>(null);
+  const [submittedAnswer, setSubmittedAnswer] = useState<string>("");
+  const [grading, setGrading] = useState<boolean>(false);
+  const [loadingQuiz, setLoadingQuiz] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Live Notes tab state
+  const [notesState, setNotesState] = useState<{ key: string; items: ChapterNote[] }>({
+    key: "",
+    items: [],
+  });
+  const currentNotesKey = `${subject.slug}|${form}|${chapter}`;
+  const notesLoading = activeTab === "notes" && notesState.key !== currentNotesKey;
+  const notesList = notesState.key === currentNotesKey ? notesState.items : [];
+
+  // Persistent student progress (localStorage + optional Supabase sync)
+  const [progress, setProgress] = useState<ProgressState>(DEFAULT_PROGRESS);
+  const [hydrated, setHydrated] = useState<boolean>(false);
+  const cloudSync = isCloudEnabled();
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const local = loadProgress();
+      if (!active) return;
+      setProgress(local);
+      setHydrated(true);
+      const remote = await hydrateFromCloudIfNewer(local);
+      if (active && remote) setProgress(remote);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const updateProgress = useCallback((updater: (prev: ProgressState) => ProgressState) => {
+    setProgress((prev) => {
+      const next = updater(prev);
+      saveProgress(next);
+      return next;
+    });
+  }, []);
+
+  // Auto-load live notes whenever Notes tab is active or Subject/Form/Chapter changes
+  useEffect(() => {
+    if (activeTab !== "notes") return;
+    let cancelled = false;
+    fetchSubjectNotes(subject.slug)
+      .then((bank) => {
+        if (!cancelled) {
+          setNotesState({
+            key: currentNotesKey,
+            items: getNotesList(bank, subject, form, chapter),
+          });
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setNotesState({ key: currentNotesKey, items: [] });
+          setErrorMsg(err instanceof Error ? err.message : "Could not load notes.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, subject, form, chapter, currentNotesKey]);
+
+  function handleSubjectChange(nextSlug: string) {
+    const nextSubj = subjects.find((s) => s.slug === nextSlug) || subjects[0];
+    setSubjectSlug(nextSubj.slug);
+    const nextForm = nextSubj.forms.includes(form)
+      ? form
+      : nextSubj.forms.includes("Form 4")
+        ? "Form 4"
+        : nextSubj.forms[0];
+    setForm(nextForm);
+    setChapter("");
+  }
+
+  function handleFormChange(nextForm: string) {
+    setForm(nextForm);
+    setChapter("");
+  }
+
+  const runGeneration = useCallback(
+    async (override?: {
+      slug?: string;
+      form?: string;
+      chapter?: string;
+      mode?: PracticeMode;
+      count?: number;
+      difficulty?: Difficulty;
+      useSyllabus?: boolean;
+    }) => {
+      setErrorMsg(null);
+      setLoadingQuiz(true);
+      try {
+        const targetSlug = override?.slug ?? subject.slug;
+        const targetSubj = subjects.find((s) => s.slug === targetSlug) || subject;
+        const targetForm = override?.form ?? form;
+        const targetCh = override?.chapter ?? chapter;
+        const targetMode = override?.mode ?? mode;
+        const targetCount = override?.count ?? count;
+        const targetDiff = override?.difficulty ?? difficulty;
+        const useBook = !override?.useSyllabus && source === "textbook" && Boolean(pdfFile && pdfMeta);
+
+        let pageTokens: Map<number, Set<string>> | undefined;
+        let pageRange: [number, number] | undefined;
+        let bookLabel = "";
+        if (useBook && pdfFile && pdfMeta) {
+          const pageTexts = await extractPdfPages(pdfFile, pdfMeta, pageFrom, pageTo);
+          pageTokens = buildPageTokenMap(pageTexts, pageFrom, pageTo);
+          pageRange = [pageFrom, pageTo];
+          bookLabel = `${pdfMeta.name} · p. ${pageFrom}–${pageTo}`;
+        }
+
+        const [qBank, nBank] = await Promise.all([
+          fetchSubjectQuestions(targetSubj.slug),
+          targetCh ? fetchSubjectNotes(targetSubj.slug).catch(() => null) : Promise.resolve(null),
+        ]);
+
+        const cheatNote =
+          nBank && targetCh ? getNotesList(nBank, targetSubj, targetForm, targetCh)[0] || null : null;
+
+        if (targetMode === "mcq") {
+          const qs = makeMcqSet({
+            bank: qBank,
+            form: targetForm,
+            chapter: targetCh,
+            count: targetCount,
+            difficulty: targetDiff,
+            topic: override ? "" : topic,
+            excludeKeys: progress.seenKeys,
+            pageTokens,
+            pageRange,
+          });
+          const newKeys = qs.map((q) => normalizeQKey(q.question));
+          updateProgress((prev) => {
+            const merged = [...prev.seenKeys];
+            for (const k of newKeys) {
+              if (!merged.includes(k)) merged.push(k);
+            }
+            return { ...prev, seenKeys: merged.slice(-300) };
+          });
+          setSession({
+            id: `mcq_${Date.now()}`,
+            kind: "mcq",
+            subject: targetSubj,
+            form: targetForm,
+            chapter: targetCh,
+            difficulty: targetDiff,
+            bookLabel,
+            startedAt: Date.now(),
+            questions: qs,
+            cheatNote,
+          });
+        } else {
+          const sq = pickSubjective({
+            bank: qBank,
+            form: targetForm,
+            chapter: targetCh,
+            difficulty: targetDiff,
+            topic: override ? "" : topic,
+            pageTokens,
+            pageRange,
+          });
+          const sqNote =
+            cheatNote ||
+            (await fetchSubjectNotes(targetSubj.slug)
+              .then((nb) => getNotesList(nb, targetSubj, targetForm, sq.chapter)[0] || null)
+              .catch(() => null));
+          setSession({
+            id: `subj_${Date.now()}`,
+            kind: "subjective",
+            subject: targetSubj,
+            form: targetForm,
+            chapter: sq.chapter,
+            difficulty: targetDiff,
+            bookLabel,
+            startedAt: Date.now(),
+            subjective: sq,
+            cheatNote: sqNote,
+          });
+        }
+
+        setAnswers({});
+        setElapsedDone(null);
+        setMarkResult(null);
+        setSubmittedAnswer("");
+        setActiveTab("practice");
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : "Could not load questions.");
+      } finally {
+        setLoadingQuiz(false);
+      }
+    },
+    [
+      subject,
+      subjects,
+      form,
+      chapter,
+      mode,
+      count,
+      difficulty,
+      source,
+      pdfFile,
+      pdfMeta,
+      pageFrom,
+      pageTo,
+      topic,
+      progress.seenKeys,
+      updateProgress,
+    ]
+  );
+
+  function handleQuickStart(slug: string, f: string, ch: string) {
+    setSubjectSlug(slug);
+    setForm(f);
+    setChapter(ch);
+    setMode("mcq");
+    setCount(5);
+    setDifficulty("All");
+    setSource("syllabus");
+    void runGeneration({
+      slug,
+      form: f,
+      chapter: ch,
+      mode: "mcq",
+      count: 5,
+      difficulty: "All",
+      useSyllabus: true,
+    });
+  }
+
+  function handleAnswerMcq(qIndex: number, letter: Letter) {
+    if (!session?.questions || answers[qIndex]) return;
+    const q = session.questions[qIndex];
+    const nextAnswers = { ...answers, [qIndex]: letter };
+    setAnswers(nextAnswers);
+
+    const isRight = letter === q.answer;
+    const qKey = normalizeQKey(q.question);
+    const statKey = chapterStatKey(session.subject.slug, session.form, q.chapter);
+    const allDone = Object.keys(nextAnswers).length === session.questions.length;
+    let bonusXp = 0;
+    if (allDone) {
+      const elapsed = Math.max(1, Math.round((Date.now() - session.startedAt) / 1000));
+      setElapsedDone(elapsed);
+      const totalRight = session.questions.reduce(
+        (acc, item, idx) => acc + (nextAnswers[idx] === item.answer ? 1 : 0),
+        0
+      );
+      if (totalRight / session.questions.length >= 0.8) bonusXp = 25;
+    }
+
+    updateProgress((prev) => {
+      const nextStreak = isRight ? prev.streak + 1 : 0;
+      const curStat = prev.chapterStats[statKey] || { answered: 0, correct: 0 };
+      const nextMistakes = isRight
+        ? prev.mistakes.filter((m) => m.key !== qKey)
+        : prev.mistakes.some((m) => m.key === qKey)
+          ? prev.mistakes
+          : [
+              ...prev.mistakes,
+              {
+                key: qKey,
+                subject: session.subject.name,
+                slug: session.subject.slug,
+                form: session.form,
+                chapter: q.chapter,
+                addedAt: Date.now(),
+                q,
+              },
+            ];
+      return {
+        ...prev,
+        xp: prev.xp + (isRight ? 10 : 0) + bonusXp,
+        streak: nextStreak,
+        bestStreak: Math.max(prev.bestStreak, nextStreak),
+        answered: prev.answered + 1,
+        correct: prev.correct + (isRight ? 1 : 0),
+        mistakes: nextMistakes,
+        chapterStats: {
+          ...prev.chapterStats,
+          [statKey]: {
+            answered: curStat.answered + 1,
+            correct: curStat.correct + (isRight ? 1 : 0),
+          },
+        },
+      };
+    });
+  }
+
+  async function handleSubmitSubjective(answerText: string) {
+    if (!session?.subjective) return;
+    setGrading(true);
+    setSubmittedAnswer(answerText);
+    try {
+      const res = await fetch("/api/grade", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject: session.subject.name,
+          form: session.form,
+          language: session.subject.language,
+          question: session.subjective,
+          studentAnswer: answerText,
+        }),
+      });
+      const result: MarkResult = res.ok
+        ? await res.json()
+        : markSubjectiveOffline(session.subject.language, session.subjective, answerText);
+      setMarkResult(result);
+      updateProgress((prev) => ({ ...prev, xp: prev.xp + result.score * 5 }));
+    } catch {
+      const offline = markSubjectiveOffline(session.subject.language, session.subjective, answerText);
+      setMarkResult(offline);
+      updateProgress((prev) => ({ ...prev, xp: prev.xp + offline.score * 5 }));
+    } finally {
+      setGrading(false);
+    }
+  }
+
+  function handleRetryMissed(missed: McqQuestion[]) {
+    if (!session) return;
+    setSession({
+      ...session,
+      id: `retry_${Date.now()}`,
+      startedAt: Date.now(),
+      questions: missed,
+      retryMode: true,
+    });
+    setAnswers({});
+    setElapsedDone(null);
+  }
+
+  function handleOpenNotesFor(slug: string, f: string, ch: string) {
+    setSubjectSlug(slug);
+    setForm(f);
+    setChapter(ch);
+    setActiveTab("notes");
+  }
+
+  function handleExamComplete(
+    record: ExamRecord,
+    examQs: McqQuestion[],
+    examAnswers: Record<number, Letter>
+  ) {
+    updateProgress((prev) => {
+      let nextMistakes = [...prev.mistakes];
+      const nextStats = { ...prev.chapterStats };
+      const nextSeen = [...prev.seenKeys];
+
+      examQs.forEach((q, idx) => {
+        const chosen = examAnswers[idx];
+        const ok = chosen === q.answer;
+        const qKey = normalizeQKey(q.question);
+        if (!nextSeen.includes(qKey)) nextSeen.push(qKey);
+        const sKey = chapterStatKey(record.slug, q.form, q.chapter);
+        const cur = nextStats[sKey] || { answered: 0, correct: 0 };
+        nextStats[sKey] = { answered: cur.answered + 1, correct: cur.correct + (ok ? 1 : 0) };
+
+        if (ok) {
+          nextMistakes = nextMistakes.filter((m) => m.key !== qKey);
+        } else if (!nextMistakes.some((m) => m.key === qKey)) {
+          nextMistakes.push({
+            key: qKey,
+            subject: record.subject,
+            slug: record.slug,
+            form: q.form,
+            chapter: q.chapter,
+            addedAt: Date.now(),
+            q,
+          });
+        }
+      });
+
+      const bonus = record.pct >= 80 ? 50 : 20;
+      return {
+        ...prev,
+        xp: prev.xp + record.score * 10 + bonus,
+        answered: prev.answered + record.total,
+        correct: prev.correct + record.score,
+        mistakes: nextMistakes,
+        seenKeys: nextSeen.slice(-300),
+        chapterStats: nextStats,
+        examHistory: [...prev.examHistory, record].slice(-30),
+      };
+    });
+  }
+
+  function handleMistakeAttempt(_key: string, correct: boolean) {
+    updateProgress((prev) => {
+      const nextStreak = correct ? prev.streak + 1 : 0;
+      return {
+        ...prev,
+        xp: prev.xp + (correct ? 10 : 0),
+        streak: nextStreak,
+        bestStreak: Math.max(prev.bestStreak, nextStreak),
+        answered: prev.answered + 1,
+        correct: prev.correct + (correct ? 1 : 0),
+      };
+    });
+  }
+
+  function handleClearMastered(keys: string[]) {
+    const rm = new Set(keys);
+    updateProgress((prev) => ({
+      ...prev,
+      mistakes: prev.mistakes.filter((m) => !rm.has(m.key)),
+    }));
+  }
+
+  const totalQ = manifest.totals.mcqs + manifest.totals.subjective;
+  const accuracy =
+    hydrated && progress.answered > 0
+      ? `${Math.round((progress.correct / progress.answered) * 100)}%`
+      : "—";
+
+  const navItems: Array<{ id: NavTab; label: string; shortLabel: string; icon: React.ReactNode; badge?: number }> = [
+    { id: "practice", label: "Practice Quiz", shortLabel: "Practice", icon: <Target className="h-4 w-4" /> },
+    { id: "mock", label: "Timed Mock Exam", shortLabel: "Mock Exam", icon: <Timer className="h-4 w-4" /> },
+    { id: "notes", label: "Notes & Formulas", shortLabel: "Notes", icon: <BookOpen className="h-4 w-4" /> },
+    {
+      id: "mistakes",
+      label: progress.mistakes.length ? `Review Mistakes (${progress.mistakes.length})` : "Review Mistakes",
+      shortLabel: "Mistakes",
+      icon: <Pin className="h-4 w-4" />,
+      badge: progress.mistakes.length || undefined,
+    },
+  ];
+
+  return (
+    <div className="mx-auto flex min-h-screen max-w-[1260px] flex-col px-4 pt-4 pb-24 sm:px-6 md:pb-10">
+      {/* Hero Banner */}
+      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#1e1b4b] via-[#312e81] to-[#4338ca] px-6 py-6 text-white shadow-xl shadow-indigo-950/20">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-40 -right-24 h-96 w-96 rounded-full bg-indigo-400/25 blur-3xl"
+        />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-5">
+          <div className="flex min-w-0 flex-1 items-center gap-4">
+            <div className="grid h-14 w-14 flex-none place-items-center rounded-2xl border border-white/25 bg-white/15 text-3xl shadow-inner">
+              📘
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold tracking-widest text-indigo-200 uppercase">
+                  SPM KSSM · Form 4–5 (Math &amp; Science F1–5)
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-bold text-indigo-100">
+                  {cloudSync ? <Cloud className="h-3 w-3" /> : <HardDrive className="h-3 w-3" />}
+                  {cloudSync ? "Cloud Synced" : "Saved On Device"}
+                </span>
+              </div>
+              <h1 className="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                JomA+
+              </h1>
+              <p className="mt-0.5 text-sm text-indigo-100">
+                Instant SPM practice, timed mock exams &amp; revision notes.{" "}
+                <strong className="text-white">Jom berlatih!</strong>
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <span className="rounded-full border border-white/20 bg-white/12 px-2.5 py-0.5 text-xs font-semibold text-slate-50">
+                  📚 {manifest.totals.subjects} Subjects
+                </span>
+                <span className="rounded-full border border-white/20 bg-white/12 px-2.5 py-0.5 text-xs font-semibold text-slate-50">
+                  📖 {manifest.totals.chapters} Chapters
+                </span>
+                <span className="rounded-full border border-white/20 bg-white/12 px-2.5 py-0.5 text-xs font-semibold text-slate-50">
+                  🎯 {totalQ.toLocaleString()} Questions
+                </span>
+                <span className="rounded-full border border-white/20 bg-white/12 px-2.5 py-0.5 text-xs font-semibold text-slate-50">
+                  📐 {manifest.totals.formulas.toLocaleString()} Formulas
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Live Persistent HUD */}
+          <div className="flex w-full gap-2 sm:w-auto">
+            <div className="flex-1 rounded-2xl border border-white/20 bg-slate-950/35 px-2.5 py-2.5 text-center sm:min-w-[96px] sm:px-4">
+              <div className="font-display whitespace-nowrap text-lg font-extrabold text-white sm:text-xl">
+                🔥 {hydrated ? progress.streak : 0}
+              </div>
+              <div className="mt-0.5 whitespace-nowrap text-[10px] font-bold tracking-wider text-indigo-200 uppercase">
+                Streak
+              </div>
+            </div>
+            <div className="flex-1 rounded-2xl border border-white/20 bg-slate-950/35 px-2.5 py-2.5 text-center sm:min-w-[96px] sm:px-4">
+              <div className="font-display whitespace-nowrap text-lg font-extrabold text-white sm:text-xl">
+                ⭐ {hydrated ? progress.xp : 0}
+              </div>
+              <div className="mt-0.5 whitespace-nowrap text-[10px] font-bold tracking-wider text-indigo-200 uppercase">
+                Total XP
+              </div>
+            </div>
+            <div className="flex-1 rounded-2xl border border-white/20 bg-slate-950/35 px-2.5 py-2.5 text-center sm:min-w-[96px] sm:px-4">
+              <div className="font-display whitespace-nowrap text-lg font-extrabold text-white sm:text-xl">
+                🎯 {accuracy}
+              </div>
+              <div className="mt-0.5 whitespace-nowrap text-[10px] font-bold tracking-wider text-indigo-200 uppercase">
+                Accuracy
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Desktop Top Navigation Bar */}
+      <nav
+        aria-label="Main Navigation"
+        className="mt-3.5 hidden grid-cols-4 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs md:grid"
+      >
+        {navItems.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition cursor-pointer ${
+                active
+                  ? "bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-md shadow-indigo-500/25"
+                  : "bg-white text-slate-700 hover:bg-slate-50 hover:text-indigo-700"
+              }`}
+            >
+              {tab.icon}
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Error Alert */}
+      {errorMsg && (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
+          <span>⚠️ {errorMsg}</span>
+          <button
+            type="button"
+            onClick={() => setErrorMsg(null)}
+            className="text-xs font-bold underline cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <main className="mt-4 flex-1">
+        {activeTab === "mock" ? (
+          <MockExamView
+            subjects={subjects}
+            defaultSubject={subject}
+            seenKeys={progress.seenKeys}
+            examHistory={progress.examHistory}
+            onExamComplete={handleExamComplete}
+            onOpenNotesFor={handleOpenNotesFor}
+          />
+        ) : activeTab === "mistakes" ? (
+          <MistakesView
+            mistakes={progress.mistakes}
+            subjects={subjects}
+            onMasterAttempt={handleMistakeAttempt}
+            onClearMastered={handleClearMastered}
+            onBackToPractice={() => setActiveTab("practice")}
+          />
+        ) : (
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[360px_1fr]">
+            <div className={session || activeTab === "notes" ? "order-2 lg:order-1" : "order-1"}>
+              <BuilderSidebar
+                subjects={subjects}
+                activeTab={activeTab}
+                subject={subject}
+                form={form}
+                chapter={chapter}
+                mode={mode}
+                count={count}
+                difficulty={difficulty}
+                source={source}
+                topic={topic}
+                pdfFile={pdfFile}
+                pdfMeta={pdfMeta}
+                pageFrom={pageFrom}
+                pageTo={pageTo}
+                loading={loadingQuiz}
+                onSubjectChange={handleSubjectChange}
+                onFormChange={handleFormChange}
+                onChapterChange={setChapter}
+                onModeChange={(m) => {
+                  setMode(m);
+                  setActiveTab("practice");
+                }}
+                onSwitchToNotes={() => setActiveTab("notes")}
+                onCountChange={setCount}
+                onDifficultyChange={setDifficulty}
+                onSourceChange={setSource}
+                onTopicChange={setTopic}
+                onPdfLoaded={(file, meta, from, to) => {
+                  setPdfFile(file);
+                  setPdfMeta(meta);
+                  setPageFrom(from);
+                  setPageTo(to);
+                }}
+                onPageRangeChange={(from, to) => {
+                  setPageFrom(from);
+                  setPageTo(to);
+                }}
+                onGenerate={() => void runGeneration()}
+              />
+            </div>
+
+            <div className={session || activeTab === "notes" ? "order-1 lg:order-2" : "order-2"}>
+              {activeTab === "notes" ? (
+                <NotesView
+                  subject={subject}
+                  form={form}
+                  chapter={chapter}
+                  notes={notesList}
+                  loading={notesLoading}
+                  onSelectChapter={setChapter}
+                  onPractiseChapter={(ch) => {
+                    setChapter(ch);
+                    setMode("mcq");
+                    setCount(5);
+                    void runGeneration({ chapter: ch, mode: "mcq", count: 5, useSyllabus: true });
+                  }}
+                />
+              ) : (
+                <PracticeView
+                  subjects={subjects}
+                  selectedSubject={subject}
+                  chapterStats={progress.chapterStats}
+                  bestStreak={progress.bestStreak}
+                  session={session}
+                  answers={answers}
+                  elapsedDone={elapsedDone}
+                  markResult={markResult}
+                  submittedAnswer={submittedAnswer}
+                  grading={grading}
+                  onSelectSubjectTile={(slug) => {
+                    handleSubjectChange(slug);
+                    setSession(null);
+                  }}
+                  onQuickStart={handleQuickStart}
+                  onAnswerMcq={handleAnswerMcq}
+                  onSubmitSubjective={(ans) => void handleSubmitSubjective(ans)}
+                  onLoadAnother={() => void runGeneration()}
+                  onRetryMissed={handleRetryMissed}
+                  onOpenNotesFor={handleOpenNotesFor}
+                  onBackHome={() => {
+                    setSession(null);
+                    setMarkResult(null);
+                    setActiveTab("practice");
+                  }}
+                />
+              )}
+            </div>
+          </div>
+        )}
+      </main>
+
+      <footer className="mt-8 border-t border-slate-200 pt-4 text-center text-xs text-slate-500">
+        JomA+ SPM KSSM · {manifest.totals.subjects} Subjects · {manifest.totals.chapters} Audited
+        Chapters · {totalQ.toLocaleString()} Local Questions &amp; Revision Notes. Check anything
+        unclear with your teacher or KPM textbook.
+      </footer>
+
+      {/* Sticky Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-slate-200 bg-white/95 px-2 py-1.5 shadow-lg backdrop-blur md:hidden"
+      >
+        {navItems.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                active ? "bg-indigo-50 text-indigo-700" : "text-slate-500"
+              }`}
+            >
+              {tab.icon}
+              <span>{tab.shortLabel}</span>
+              {tab.badge ? (
+                <span className="absolute top-0.5 right-3 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white">
+                  {tab.badge}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

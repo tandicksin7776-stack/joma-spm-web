@@ -1,0 +1,18 @@
+{
+  "name": "JomA+ · SPM KSSM Question Bank & Revision Hub",
+  "short_name": "JomA+ SPM",
+  "description": "Instant SPM KSSM practice with 4,158 verified questions, 378 chapter notes & formulas, Timed Mock Exams, Mistake Review, and DELIMa PDF matching.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
