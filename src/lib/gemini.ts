@@ -9,7 +9,8 @@ export interface AiStatusInfo {
   model: string;
 }
 
-const DEFAULT_DIRECT_MODEL = "gemini-2.5-flash";
+const DEFAULT_DIRECT_MODEL = "gemini-3.5-flash-lite";
+const FALLBACK_DIRECT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-2.5-flash"];
 const DEFAULT_GATEWAY_MODEL = "google/gemini-2.5-flash";
 const VERCEL_REQ_CTX_SYMBOL = Symbol.for("@vercel/request-context");
 
@@ -57,19 +58,25 @@ export function getAiStatus(): AiStatusInfo {
   };
 }
 
+function getDirectModels(): string[] {
+  const preferred = (process.env.GEMINI_MODEL || DEFAULT_DIRECT_MODEL).trim();
+  return Array.from(new Set([preferred, ...FALLBACK_DIRECT_MODELS].filter(Boolean)));
+}
+
 function getDirectEndpoints(model: string, key: string): Array<{ label: string; url: string }> {
   const encodedModel = encodeURIComponent(model);
   const encodedKey = encodeURIComponent(key);
-  const vertexExpress = {
-    label: "vertex-express",
-    url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodedModel}:generateContent?key=${encodedKey}`,
-  };
   const aiStudio = {
     label: "ai-studio",
     url: `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent?key=${encodedKey}`,
   };
-  // Vertex AI Express Mode keys start with "AQ."; standard Google AI Studio keys start with "AIza".
-  return key.startsWith("AQ.") ? [vertexExpress, aiStudio] : [aiStudio, vertexExpress];
+  const vertexExpress = {
+    label: "vertex-express",
+    url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodedModel}:generateContent?key=${encodedKey}`,
+  };
+  // Google AI Studio keys (both AIza... and newer AQ.... keys) use generativelanguage.googleapis.com first;
+  // fall back to Vertex AI Express Mode only if AI Studio rejects auth.
+  return [aiStudio, vertexExpress];
 }
 
 function extractCandidateText(data: unknown): string {
@@ -117,31 +124,36 @@ export async function geminiGenerateText(params: {
 
   const directKey = getDirectKey();
   if (directKey) {
-    const model = (process.env.GEMINI_MODEL || DEFAULT_DIRECT_MODEL).trim();
     const tokenBudget = Math.max(maxOutputTokens, 1400);
-    for (const ep of getDirectEndpoints(model, directKey)) {
-      try {
-        const res = await fetch(ep.url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: instructions }] },
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { temperature, maxOutputTokens: tokenBudget },
-          }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const text = extractCandidateText(data);
-          if (text) {
-            return { text, provider: "gemini-direct", model };
+    for (const model of getDirectModels()) {
+      for (const ep of getDirectEndpoints(model, directKey)) {
+        try {
+          const res = await fetch(ep.url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: instructions }] },
+              contents: [{ role: "user", parts: [{ text: prompt }] }],
+              generationConfig: { temperature, maxOutputTokens: tokenBudget },
+            }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const text = extractCandidateText(data);
+            if (text) {
+              return { text, provider: "gemini-direct", model };
+            }
+          } else {
+            const errSnippet = (await res.text().catch(() => "")).slice(0, 240);
+            console.warn(`Direct Gemini (${ep.label}/${model}) text HTTP ${res.status}: ${errSnippet}`);
+            if (res.status === 404 || res.status === 429) break; // Try next model, skip vertex-express
           }
-        } else {
-          const errSnippet = (await res.text().catch(() => "")).slice(0, 240);
-          console.warn(`Direct Gemini (${ep.label}) text HTTP ${res.status}: ${errSnippet}`);
+        } catch (err) {
+          console.warn(
+            `Direct Gemini (${ep.label}/${model}) text failed:`,
+            err instanceof Error ? err.message : err
+          );
         }
-      } catch (err) {
-        console.warn(`Direct Gemini (${ep.label}) text failed:`, err instanceof Error ? err.message : err);
       }
     }
   }
@@ -182,38 +194,43 @@ export async function geminiGenerateObject<T extends z.ZodType>(params: {
 
   const directKey = getDirectKey();
   if (directKey) {
-    const model = (process.env.GEMINI_MODEL || DEFAULT_DIRECT_MODEL).trim();
-    for (const ep of getDirectEndpoints(model, directKey)) {
-      try {
-        const res = await fetch(ep.url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: `${instructions}\n\n${jsonFormatGuide}` }] },
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: {
-              responseMimeType: "application/json",
-              temperature,
-              maxOutputTokens: 4096,
-            },
-          }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const raw = stripJsonFences(extractCandidateText(data));
-          if (raw) {
-            const parsed = schema.safeParse(JSON.parse(raw));
-            if (parsed.success) {
-              return { object: parsed.data, provider: "gemini-direct", model };
+    for (const model of getDirectModels()) {
+      for (const ep of getDirectEndpoints(model, directKey)) {
+        try {
+          const res = await fetch(ep.url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: `${instructions}\n\n${jsonFormatGuide}` }] },
+              contents: [{ role: "user", parts: [{ text: prompt }] }],
+              generationConfig: {
+                responseMimeType: "application/json",
+                temperature,
+                maxOutputTokens: 4096,
+              },
+            }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const raw = stripJsonFences(extractCandidateText(data));
+            if (raw) {
+              const parsed = schema.safeParse(JSON.parse(raw));
+              if (parsed.success) {
+                return { object: parsed.data, provider: "gemini-direct", model };
+              }
+              console.warn(`Direct Gemini (${ep.label}/${model}) JSON schema mismatch:`, parsed.error.issues);
             }
-            console.warn(`Direct Gemini (${ep.label}) JSON schema mismatch:`, parsed.error.issues);
+          } else {
+            const errSnippet = (await res.text().catch(() => "")).slice(0, 240);
+            console.warn(`Direct Gemini (${ep.label}/${model}) object HTTP ${res.status}: ${errSnippet}`);
+            if (res.status === 404 || res.status === 429) break; // Try next model, skip vertex-express
           }
-        } else {
-          const errSnippet = (await res.text().catch(() => "")).slice(0, 240);
-          console.warn(`Direct Gemini (${ep.label}) object HTTP ${res.status}: ${errSnippet}`);
+        } catch (err) {
+          console.warn(
+            `Direct Gemini (${ep.label}/${model}) object failed:`,
+            err instanceof Error ? err.message : err
+          );
         }
-      } catch (err) {
-        console.warn(`Direct Gemini (${ep.label}) object failed:`, err instanceof Error ? err.message : err);
       }
     }
   }
