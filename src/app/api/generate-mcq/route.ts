@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { geminiGenerateObject } from "@/lib/gemini";
+import { geminiGenerateObject, getAiStatus } from "@/lib/gemini";
 import { checkRateLimit } from "@/lib/rateLimit";
+
+export const maxDuration = 60;
 
 interface GenMcqBody {
   subject: string;
@@ -61,7 +63,7 @@ export async function POST(req: Request) {
         `Generate ${count} brand-new, high-accuracy, self-contained multiple-choice questions strictly within the official KPM KSSM syllabus (no KBSM/STPM content). ` +
         `Write strictly in ${isBm ? "Bahasa Melayu" : "English"}. ` +
         `Use plain text and Unicode math symbols ONLY (x², √, π, ÷, ×, →, ≤, ≥, Δ, θ, °C, ⁻¹) — NEVER raw LaTeX or Markdown asterisks. ` +
-        `Every question must have 4 distinct, plausible options (A–D), exactly 1 unambiguously correct answer, and a clear explanation explaining why the right option is correct and distractors are wrong.`,
+        `Every question must have 4 distinct, plausible options (A–D), exactly 1 unambiguously correct answer, and a concise 2–3 sentence explanation of why the right option is correct.`,
       prompt: [
         `Subject: ${body.subject}`,
         `Form: ${body.form}`,
@@ -79,11 +81,13 @@ export async function POST(req: Request) {
     });
 
     if (!ai) {
+      const configured = getAiStatus().configured;
       return NextResponse.json(
         {
-          needsKey: true,
-          error:
-            "Live Gemini AI is not active yet. Add a free GEMINI_API_KEY in Vercel Project Settings → Environment Variables (or add Vercel AI Gateway credits) to generate fresh unlimited AI questions.",
+          needsKey: !configured,
+          error: configured
+            ? "Gemini AI is temporarily busy due to high demand — please click Generate again in a few seconds."
+            : "Live Gemini AI is not active yet. Add a free GEMINI_API_KEY in Vercel Project Settings → Environment Variables (or add Vercel AI Gateway credits) to generate fresh unlimited AI questions.",
         },
         { status: 503 }
       );

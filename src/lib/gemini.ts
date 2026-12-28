@@ -146,7 +146,7 @@ export async function geminiGenerateText(params: {
           } else {
             const errSnippet = (await res.text().catch(() => "")).slice(0, 240);
             console.warn(`Direct Gemini (${ep.label}/${model}) text HTTP ${res.status}: ${errSnippet}`);
-            if (res.status === 404 || res.status === 429) break; // Try next model, skip vertex-express
+            if (res.status !== 401 && res.status !== 403) break; // Key works on this endpoint; try next model instead of vertex-express
           }
         } catch (err) {
           console.warn(
@@ -206,7 +206,7 @@ export async function geminiGenerateObject<T extends z.ZodType>(params: {
               generationConfig: {
                 responseMimeType: "application/json",
                 temperature,
-                maxOutputTokens: 4096,
+                maxOutputTokens: 8192,
               },
             }),
           });
@@ -223,7 +223,7 @@ export async function geminiGenerateObject<T extends z.ZodType>(params: {
           } else {
             const errSnippet = (await res.text().catch(() => "")).slice(0, 240);
             console.warn(`Direct Gemini (${ep.label}/${model}) object HTTP ${res.status}: ${errSnippet}`);
-            if (res.status === 404 || res.status === 429) break; // Try next model, skip vertex-express
+            if (res.status !== 401 && res.status !== 403) break; // Key works on this endpoint; try next model instead of vertex-express
           }
         } catch (err) {
           console.warn(

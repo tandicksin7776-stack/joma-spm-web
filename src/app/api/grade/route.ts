@@ -65,12 +65,14 @@ export async function POST(req: Request) {
     });
 
     if (ai) {
+      const cleanList = (arr: string[]) =>
+        arr.map((s) => s.trim()).filter((s) => s && s !== "-" && s.toLowerCase() !== "none");
       const result: MarkResult = {
         score: Math.max(0, Math.min(total, ai.object.score)),
         total_marks: total,
         part_scores: ai.object.part_scores,
-        points_earned: ai.object.points_earned,
-        points_missed: ai.object.points_missed,
+        points_earned: cleanList(ai.object.points_earned),
+        points_missed: cleanList(ai.object.points_missed),
         feedback: ai.object.feedback,
         mode: "ai",
         model: ai.model,
