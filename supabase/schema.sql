@@ -3,6 +3,7 @@
 
 create table if not exists public.joma_progress (
   device_id text primary key,
+  user_id uuid references auth.users(id) on delete cascade,
   xp integer not null default 0,
   streak integer not null default 0,
   best_streak integer not null default 0,
@@ -12,11 +13,22 @@ create table if not exists public.joma_progress (
   updated_at timestamptz not null default now()
 );
 
+create index if not exists idx_joma_progress_user_id on public.joma_progress(user_id);
+
 alter table public.joma_progress enable row level security;
 
--- Demo/device-scoped policy (tighten to auth.uid() when adding Supabase Auth login)
-create policy "Allow anon read/write own progress by device_id"
+-- Production policy (RECOMMENDED once you enable Supabase Auth / Google Sign-In):
+-- create policy "Users manage only their own progress"
+--   on public.joma_progress
+--   for all
+--   to authenticated
+--   using ((select auth.uid()) = user_id)
+--   with check ((select auth.uid()) = user_id);
+
+-- Quick anonymous hackathon demo policy (remove once Supabase Auth is enabled):
+create policy "Demo device-scoped progress access"
   on public.joma_progress
   for all
-  using (true)
-  with check (true);
+  to anon, authenticated
+  using (user_id is null)
+  with check (user_id is null);

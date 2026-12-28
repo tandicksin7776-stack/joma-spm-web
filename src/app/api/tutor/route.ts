@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 interface TutorBody {
   subject: string;
@@ -14,6 +15,13 @@ interface TutorBody {
 
 export async function POST(req: Request) {
   try {
+    const rl = checkRateLimit(req, "tutor", 30, 60_000);
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: `Too many tutor requests. Try again in ${rl.retryAfterSec}s.` },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+      );
+    }
     const body = (await req.json()) as TutorBody;
     const geminiKey = process.env.GEMINI_API_KEY;
     const isBm = String(body.language || "").toLowerCase().startsWith("bahasa");

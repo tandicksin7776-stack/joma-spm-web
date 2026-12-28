@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { markSubjectiveOffline } from "@/lib/grader";
+import { checkRateLimit } from "@/lib/rateLimit";
 import type { MarkResult } from "@/lib/types";
 
 interface GradeBody {
@@ -17,6 +18,13 @@ interface GradeBody {
 
 export async function POST(req: Request) {
   try {
+    const rl = checkRateLimit(req, "grade", 25, 60_000);
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: `Too many marking requests. Try again in ${rl.retryAfterSec}s.` },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+      );
+    }
     const body = (await req.json()) as GradeBody;
     const answer = String(body.studentAnswer || "").trim().slice(0, 10000);
     if (!answer) {

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Outfit, Plus_Jakarta_Sans } from "next/font/google";
+import { PwaRegister } from "@/components/PwaRegister";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -15,10 +16,24 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://joma-spm-web.vercel.app"),
   title: "JomA+ · SPM KSSM Question Bank & Revision Hub",
   description:
     "Instant SPM KSSM practice with 4,158 verified questions across 16 subjects & 378 chapters, Quick Revision Notes & Formulas, Timed Mock Exams, Mistake Review, and DELIMa PDF matching.",
   manifest: "/manifest.json",
+  openGraph: {
+    title: "JomA+ · SPM KSSM Question Bank & Revision Hub",
+    description:
+      "16 KSSM subjects · 378 chapters · 4,158 verified questions · 1,692 formulas · Timed SPM Mock Exams & Offline PWA.",
+    type: "website",
+    siteName: "JomA+ SPM",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "JomA+ · SPM KSSM Question Bank & Revision Hub",
+    description:
+      "16 KSSM subjects · 378 chapters · 4,158 verified questions · Timed SPM Mock Exams & Revision Notes.",
+  },
   icons: {
     icon: "/icon.svg",
     apple: "/icon.svg",
@@ -40,6 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${outfit.variable} ${jakarta.variable} h-full antialiased`}>
       <body className="min-h-full bg-[#f8fafc] text-[#0f172a] font-sans selection:bg-indigo-100 selection:text-indigo-900">
+        <PwaRegister />
         {children}
       </body>
     </html>

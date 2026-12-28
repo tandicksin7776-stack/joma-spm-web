@@ -95,6 +95,27 @@ export function MockExamView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [remainingSecs, stage]);
 
+  // Keyboard shortcuts during live mock exam: A/B/C/D answer, Left/Right nav, F flag
+  useEffect(() => {
+    if (stage !== "running" || !questions.length) return;
+    function onKeyDown(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const key = e.key.toUpperCase();
+      if (key === "A" || key === "B" || key === "C" || key === "D") {
+        setAnswers((prev) => ({ ...prev, [curIdx]: key as Letter }));
+      } else if (e.key === "ArrowRight") {
+        setCurIdx((i) => Math.min(questions.length - 1, i + 1));
+      } else if (e.key === "ArrowLeft") {
+        setCurIdx((i) => Math.max(0, i - 1));
+      } else if (key === "F") {
+        toggleFlag(curIdx);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [stage, curIdx, questions.length]);
+
   async function startExam() {
     setError(null);
     setLoading(true);
@@ -514,6 +535,9 @@ export function MockExamView({
               </div>
               <div className="flex items-center gap-2">
                 <span className="h-3 w-3 rounded border border-slate-300 bg-slate-50" /> Unanswered
+              </div>
+              <div className="pt-2 text-[10.5px] font-medium text-slate-400">
+                Keys: A–D pick · ←/→ move · F flag
               </div>
             </div>
           </div>

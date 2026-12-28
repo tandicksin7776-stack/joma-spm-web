@@ -6,9 +6,9 @@ import type { LoadedPdf, PdfSection } from "./types";
  */
 export async function parseTextbookPdf(file: File): Promise<LoadedPdf> {
   const pdfjs = await import("pdfjs-dist");
-  // Use official unpkg worker matching installed pdfjs-dist version (works seamlessly on Vercel & localhost)
+  // Self-hosted worker in public/ so DELIMa PDF matching works 100% offline with zero CDN dependency
   if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-    pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+    pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
   }
 
   const buffer = await file.arrayBuffer();
@@ -79,7 +79,7 @@ export async function extractPdfPages(
 
   const pdfjs = await import("pdfjs-dist");
   if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-    pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+    pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
   }
   const buffer = await file.arrayBuffer();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer) }).promise;

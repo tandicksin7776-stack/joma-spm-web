@@ -84,6 +84,7 @@ interface PracticeViewProps {
   onAnswerMcq: (qIndex: number, letter: Letter) => void;
   onSubmitSubjective: (answerText: string) => void;
   onLoadAnother: () => void;
+  onTryAnotherChapterEssay: () => void;
   onRetryMissed: (missed: McqQuestion[]) => void;
   onOpenNotesFor: (slug: string, form: string, chapter: string) => void;
   onBackHome: () => void;
@@ -105,6 +106,7 @@ export function PracticeView({
   onAnswerMcq,
   onSubmitSubjective,
   onLoadAnother,
+  onTryAnotherChapterEssay,
   onRetryMissed,
   onOpenNotesFor,
   onBackHome,
@@ -885,11 +887,11 @@ export function PracticeView({
                   setDraftAnswer("");
                   setSchemeOpen(false);
                   setModelOpen(false);
-                  onLoadAnother();
+                  onTryAnotherChapterEssay();
                 }}
                 className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 px-4 py-3 text-sm font-bold text-white shadow-md shadow-indigo-500/20 transition hover:brightness-105 cursor-pointer"
               >
-                <Sparkles className="h-4 w-4" /> Load another question
+                <Sparkles className="h-4 w-4" /> Try another chapter&apos;s essay
               </button>
               <button
                 type="button"

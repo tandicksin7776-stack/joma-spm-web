@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BookOpen, Cloud, HardDrive, Pin, Target, Timer } from "lucide-react";
+import { BarChart3, BookOpen, Cloud, HardDrive, Pin, Target, Timer } from "lucide-react";
 import {
   buildPageTokenMap,
   fetchSubjectNotes,
@@ -35,6 +35,7 @@ import type {
   SubjectMeta,
 } from "@/lib/types";
 import { BuilderSidebar } from "./BuilderSidebar";
+import { MasteryModal } from "./MasteryModal";
 import { MistakesView } from "./MistakesView";
 import { MockExamView } from "./MockExamView";
 import { NotesView } from "./NotesView";
@@ -90,6 +91,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
   // Persistent student progress (localStorage + optional Supabase sync)
   const [progress, setProgress] = useState<ProgressState>(DEFAULT_PROGRESS);
   const [hydrated, setHydrated] = useState<boolean>(false);
+  const [masteryOpen, setMasteryOpen] = useState<boolean>(false);
   const cloudSync = isCloudEnabled();
 
   useEffect(() => {
@@ -526,6 +528,13 @@ export function JomAApp({ manifest }: JomAAppProps) {
                   {cloudSync ? <Cloud className="h-3 w-3" /> : <HardDrive className="h-3 w-3" />}
                   {cloudSync ? "Cloud Synced" : "Saved On Device"}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setMasteryOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-white transition hover:bg-white/25 cursor-pointer"
+                >
+                  <BarChart3 className="h-3 w-3" /> My Progress
+                </button>
               </div>
               <h1 className="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
                 JomA+
@@ -702,6 +711,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
                 />
               ) : (
                 <PracticeView
+                  key={session?.id ?? "home"}
                   subjects={subjects}
                   selectedSubject={subject}
                   chapterStats={progress.chapterStats}
@@ -720,6 +730,10 @@ export function JomAApp({ manifest }: JomAAppProps) {
                   onAnswerMcq={handleAnswerMcq}
                   onSubmitSubjective={(ans) => void handleSubmitSubjective(ans)}
                   onLoadAnother={() => void runGeneration()}
+                  onTryAnotherChapterEssay={() => {
+                    setChapter("");
+                    void runGeneration({ chapter: "", mode: "subjective" });
+                  }}
                   onRetryMissed={handleRetryMissed}
                   onOpenNotesFor={handleOpenNotesFor}
                   onBackHome={() => {
@@ -739,6 +753,24 @@ export function JomAApp({ manifest }: JomAAppProps) {
         Chapters · {totalQ.toLocaleString()} Local Questions &amp; Revision Notes. Check anything
         unclear with your teacher or KPM textbook.
       </footer>
+
+      <MasteryModal
+        open={masteryOpen}
+        progress={progress}
+        subjects={subjects}
+        onClose={() => setMasteryOpen(false)}
+        onOpenNotes={handleOpenNotesFor}
+        onDrillChapter={(slug, f, ch) => handleQuickStart(slug, f, ch)}
+        onImportProgress={(next) => {
+          setProgress(next);
+          saveProgress(next);
+        }}
+        onResetProgress={() => {
+          setProgress(DEFAULT_PROGRESS);
+          saveProgress(DEFAULT_PROGRESS);
+          setSession(null);
+        }}
+      />
 
       {/* Sticky Mobile Bottom Navigation Bar */}
       <nav
