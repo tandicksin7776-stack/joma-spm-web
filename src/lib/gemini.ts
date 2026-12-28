@@ -57,6 +57,52 @@ export function getAiStatus(): AiStatusInfo {
   };
 }
 
+function getDirectEndpoints(model: string, key: string): Array<{ label: string; url: string }> {
+  const encodedModel = encodeURIComponent(model);
+  const encodedKey = encodeURIComponent(key);
+  const vertexExpress = {
+    label: "vertex-express",
+    url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodedModel}:generateContent?key=${encodedKey}`,
+  };
+  const aiStudio = {
+    label: "ai-studio",
+    url: `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent?key=${encodedKey}`,
+  };
+  // Vertex AI Express Mode keys start with "AQ."; standard Google AI Studio keys start with "AIza".
+  return key.startsWith("AQ.") ? [vertexExpress, aiStudio] : [aiStudio, vertexExpress];
+}
+
+function extractCandidateText(data: unknown): string {
+  const candidates = (
+    data as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+      }>;
+    }
+  )?.candidates;
+  const parts = candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return "";
+  const nonThought = parts
+    .filter((p) => !p.thought && typeof p.text === "string")
+    .map((p) => p.text)
+    .join("")
+    .trim();
+  if (nonThought) return nonThought;
+  return parts
+    .filter((p) => typeof p.text === "string")
+    .map((p) => p.text)
+    .join("")
+    .trim();
+}
+
+function stripJsonFences(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("```")) {
+    return trimmed.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+  }
+  return trimmed;
+}
+
 /**
  * Generate plain text via Gemini (Direct GEMINI_API_KEY first, then Vercel AI Gateway via AI SDK).
  * Returns null if no live AI backend succeeded so callers can fall back seamlessly.
@@ -72,30 +118,31 @@ export async function geminiGenerateText(params: {
   const directKey = getDirectKey();
   if (directKey) {
     const model = (process.env.GEMINI_MODEL || DEFAULT_DIRECT_MODEL).trim();
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(directKey)}`,
-        {
+    const tokenBudget = Math.max(maxOutputTokens, 1400);
+    for (const ep of getDirectEndpoints(model, directKey)) {
+      try {
+        const res = await fetch(ep.url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: instructions }] },
             contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { temperature, maxOutputTokens },
+            generationConfig: { temperature, maxOutputTokens: tokenBudget },
           }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const text = extractCandidateText(data);
+          if (text) {
+            return { text, provider: "gemini-direct", model };
+          }
+        } else {
+          const errSnippet = (await res.text().catch(() => "")).slice(0, 240);
+          console.warn(`Direct Gemini (${ep.label}) text HTTP ${res.status}: ${errSnippet}`);
         }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (typeof text === "string" && text.trim()) {
-          return { text: text.trim(), provider: "gemini-direct", model };
-        }
-      } else {
-        console.warn(`Direct Gemini text HTTP ${res.status}`);
+      } catch (err) {
+        console.warn(`Direct Gemini (${ep.label}) text failed:`, err instanceof Error ? err.message : err);
       }
-    } catch (err) {
-      console.warn("Direct Gemini text failed:", err);
     }
   }
 
@@ -136,10 +183,9 @@ export async function geminiGenerateObject<T extends z.ZodType>(params: {
   const directKey = getDirectKey();
   if (directKey) {
     const model = (process.env.GEMINI_MODEL || DEFAULT_DIRECT_MODEL).trim();
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(directKey)}`,
-        {
+    for (const ep of getDirectEndpoints(model, directKey)) {
+      try {
+        const res = await fetch(ep.url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -148,25 +194,27 @@ export async function geminiGenerateObject<T extends z.ZodType>(params: {
             generationConfig: {
               responseMimeType: "application/json",
               temperature,
+              maxOutputTokens: 4096,
             },
           }),
-        }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (typeof raw === "string" && raw.trim()) {
-          const parsed = schema.safeParse(JSON.parse(raw));
-          if (parsed.success) {
-            return { object: parsed.data, provider: "gemini-direct", model };
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const raw = stripJsonFences(extractCandidateText(data));
+          if (raw) {
+            const parsed = schema.safeParse(JSON.parse(raw));
+            if (parsed.success) {
+              return { object: parsed.data, provider: "gemini-direct", model };
+            }
+            console.warn(`Direct Gemini (${ep.label}) JSON schema mismatch:`, parsed.error.issues);
           }
-          console.warn("Direct Gemini JSON schema validation failed:", parsed.error.issues);
+        } else {
+          const errSnippet = (await res.text().catch(() => "")).slice(0, 240);
+          console.warn(`Direct Gemini (${ep.label}) object HTTP ${res.status}: ${errSnippet}`);
         }
-      } else {
-        console.warn(`Direct Gemini object HTTP ${res.status}`);
+      } catch (err) {
+        console.warn(`Direct Gemini (${ep.label}) object failed:`, err instanceof Error ? err.message : err);
       }
-    } catch (err) {
-      console.warn("Direct Gemini object failed:", err);
     }
   }
 
