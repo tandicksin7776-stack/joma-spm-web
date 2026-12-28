@@ -55,6 +55,7 @@ export interface McqQuestion extends RawMcq {
   source_pages: number[];
   page_warning?: boolean;
   textbook_point?: string;
+  aiGenerated?: boolean;
 }
 
 export interface RawSubjective {
@@ -127,6 +128,7 @@ export interface MarkResult {
   points_missed: string[];
   feedback: string;
   mode?: "offline" | "ai";
+  model?: string;
 }
 
 export interface MistakeItem {

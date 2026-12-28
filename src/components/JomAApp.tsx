@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, BookOpen, Cloud, HardDrive, Pin, Target, Timer } from "lucide-react";
+import { BarChart3, BookOpen, Cloud, HardDrive, Pin, Sparkles, Target, Timer } from "lucide-react";
 import {
   buildPageTokenMap,
   fetchSubjectNotes,
@@ -77,6 +77,8 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const [submittedAnswer, setSubmittedAnswer] = useState<string>("");
   const [grading, setGrading] = useState<boolean>(false);
   const [loadingQuiz, setLoadingQuiz] = useState<boolean>(false);
+  const [generatingAi, setGeneratingAi] = useState<boolean>(false);
+  const [aiStatus, setAiStatus] = useState<{ configured: boolean; provider: string; model: string } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Live Notes tab state
@@ -103,6 +105,14 @@ export function JomAApp({ manifest }: JomAAppProps) {
       setHydrated(true);
       const remote = await hydrateFromCloudIfNewer(local);
       if (active && remote) setProgress(remote);
+      try {
+        const res = await fetch("/api/ai-status");
+        if (res.ok && active) {
+          setAiStatus(await res.json());
+        }
+      } catch {
+        // Ignore offline
+      }
     })();
     return () => {
       active = false;
@@ -410,6 +420,64 @@ export function JomAApp({ manifest }: JomAAppProps) {
     setElapsedDone(null);
   }
 
+  async function handleGenerateFreshAi() {
+    setErrorMsg(null);
+    setGeneratingAi(true);
+    try {
+      const targetSubj = session?.subject ?? subject;
+      const targetForm = session?.form ?? form;
+      const targetCh = session?.chapter ?? chapter;
+      const existing = (session?.questions || []).map((q) => q.question);
+
+      const [res, nBank] = await Promise.all([
+        fetch("/api/generate-mcq", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            subject: targetSubj.name,
+            slug: targetSubj.slug,
+            form: targetForm,
+            chapter: targetCh,
+            language: targetSubj.language,
+            difficulty,
+            count: 5,
+            existingQuestions: existing,
+          }),
+        }),
+        targetCh ? fetchSubjectNotes(targetSubj.slug).catch(() => null) : Promise.resolve(null),
+      ]);
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Could not generate fresh Gemini AI questions.");
+      }
+      const cheatNote =
+        nBank && targetCh ? getNotesList(nBank, targetSubj, targetForm, targetCh)[0] || null : null;
+      setSession({
+        id: `ai_${Date.now()}`,
+        kind: "mcq",
+        subject: targetSubj,
+        form: targetForm,
+        chapter: targetCh,
+        difficulty,
+        bookLabel: "",
+        startedAt: Date.now(),
+        questions: data.questions as McqQuestion[],
+        cheatNote,
+        aiGenerated: true,
+        aiModel: data.model,
+      });
+      setAnswers({});
+      setElapsedDone(null);
+      setMarkResult(null);
+      setSubmittedAnswer("");
+      setActiveTab("practice");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not generate Gemini AI questions.");
+    } finally {
+      setGeneratingAi(false);
+    }
+  }
+
   function handleOpenNotesFor(slug: string, f: string, ch: string) {
     setSubjectSlug(slug);
     setForm(f);
@@ -528,6 +596,18 @@ export function JomAApp({ manifest }: JomAAppProps) {
                   {cloudSync ? <Cloud className="h-3 w-3" /> : <HardDrive className="h-3 w-3" />}
                   {cloudSync ? "Cloud Synced" : "Saved On Device"}
                 </span>
+                {aiStatus && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                      aiStatus.configured
+                        ? "border-emerald-300/40 bg-emerald-400/20 text-emerald-100"
+                        : "border-white/20 bg-white/10 text-indigo-100"
+                    }`}
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    {aiStatus.configured ? `Gemini AI (${aiStatus.model})` : "Offline Rubric"}
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => setMasteryOpen(true)}
@@ -667,6 +747,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
                 pageFrom={pageFrom}
                 pageTo={pageTo}
                 loading={loadingQuiz}
+                generatingAi={generatingAi}
                 onSubjectChange={handleSubjectChange}
                 onFormChange={handleFormChange}
                 onChapterChange={setChapter}
@@ -690,6 +771,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
                   setPageTo(to);
                 }}
                 onGenerate={() => void runGeneration()}
+                onGenerateAi={() => void handleGenerateFreshAi()}
               />
             </div>
 
@@ -730,6 +812,8 @@ export function JomAApp({ manifest }: JomAAppProps) {
                   onAnswerMcq={handleAnswerMcq}
                   onSubmitSubjective={(ans) => void handleSubmitSubjective(ans)}
                   onLoadAnother={() => void runGeneration()}
+                  onGenerateFreshAi={() => void handleGenerateFreshAi()}
+                  generatingAi={generatingAi}
                   onTryAnotherChapterEssay={() => {
                     setChapter("");
                     void runGeneration({ chapter: "", mode: "subjective" });

@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
+import { geminiGenerateObject } from "@/lib/gemini";
 import { markSubjectiveOffline } from "@/lib/grader";
 import { checkRateLimit } from "@/lib/rateLimit";
 import type { MarkResult } from "@/lib/types";
@@ -16,6 +18,14 @@ interface GradeBody {
   studentAnswer: string;
 }
 
+const GradeSchema = z.object({
+  score: z.number().int().min(0),
+  part_scores: z.array(z.string()),
+  points_earned: z.array(z.string()),
+  points_missed: z.array(z.string()),
+  feedback: z.string().min(1),
+});
+
 export async function POST(req: Request) {
   try {
     const rl = checkRateLimit(req, "grade", 25, 60_000);
@@ -25,20 +35,47 @@ export async function POST(req: Request) {
         { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
       );
     }
+
     const body = (await req.json()) as GradeBody;
     const answer = String(body.studentAnswer || "").trim().slice(0, 10000);
     if (!answer) {
       return NextResponse.json({ error: "Please write an answer first." }, { status: 400 });
     }
 
-    const geminiKey = process.env.GEMINI_API_KEY;
-    if (geminiKey) {
-      try {
-        const aiResult = await gradeWithGemini(geminiKey, body, answer);
-        return NextResponse.json(aiResult);
-      } catch (err) {
-        console.warn("Gemini grading fallback to offline rubric:", err);
-      }
+    const total = Math.max(1, Number(body.question?.total_marks || 10));
+    const isBm = String(body.language || "").toLowerCase().startsWith("bahasa");
+
+    const ai = await geminiGenerateObject({
+      instructions:
+        `You are an official Malaysian SPM KSSM examiner for ${body.subject} (${body.form}). ` +
+        `Mark the student's answer strictly and semantically against the official marking scheme (maximum ${total} marks). ` +
+        `Award marks for valid paraphrasing/synonyms of scheme points, and do NOT award marks for random keyword stuffing without correct meaning. ` +
+        `Write all feedback in ${isBm ? "Bahasa Melayu" : "English"} using plain text and Unicode math symbols (NO LaTeX).`,
+      prompt: [
+        `QUESTION (${total} marks):\n${body.question.question}`,
+        "",
+        `OFFICIAL MARKING SCHEME:\n${(body.question.marking_scheme || []).join("\n")}`,
+        body.question.model_answer ? `\nMODEL ANSWER:\n${body.question.model_answer}` : "",
+        "",
+        `STUDENT ANSWER:\n${answer}`,
+      ].join("\n"),
+      schema: GradeSchema,
+      jsonFormatGuide: `Return JSON matching: {"score": integer 0..${total}, "part_scores": ["(a) 2/2", ...], "points_earned": ["..."], "points_missed": ["..."], "feedback": "concise examiner feedback"}`,
+      temperature: 0.1,
+    });
+
+    if (ai) {
+      const result: MarkResult = {
+        score: Math.max(0, Math.min(total, ai.object.score)),
+        total_marks: total,
+        part_scores: ai.object.part_scores,
+        points_earned: ai.object.points_earned,
+        points_missed: ai.object.points_missed,
+        feedback: ai.object.feedback,
+        mode: "ai",
+        model: ai.model,
+      };
+      return NextResponse.json(result);
     }
 
     const offline = markSubjectiveOffline(body.language || "English", body.question, answer);
@@ -49,47 +86,4 @@ export async function POST(req: Request) {
       { status: 500 }
     );
   }
-}
-
-async function gradeWithGemini(apiKey: string, body: GradeBody, answer: string): Promise<MarkResult> {
-  const total = Math.max(1, Number(body.question.total_marks || 10));
-  const isBm = String(body.language || "").toLowerCase().startsWith("bahasa");
-  const prompt = [
-    `You are an official Malaysian SPM KSSM examiner for ${body.subject} (${body.form}).`,
-    `Mark the student's answer strictly against the provided SPM marking scheme (maximum ${total} marks).`,
-    `Respond in ${isBm ? "Bahasa Melayu" : "English"} ONLY as valid JSON with keys:`,
-    `score (integer 0..${total}), total_marks (${total}), part_scores (string[] like "(a) 2/2"), points_earned (string[]), points_missed (string[]), feedback (concise constructive string).`,
-    "",
-    `QUESTION:\n${body.question.question}`,
-    "",
-    `MARKING SCHEME:\n${(body.question.marking_scheme || []).join("\n")}`,
-    "",
-    `STUDENT ANSWER:\n${answer}`,
-  ].join("\n");
-
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.1 },
-      }),
-    }
-  );
-  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error("Empty Gemini response");
-  const parsed = JSON.parse(text) as Partial<MarkResult>;
-  return {
-    score: Math.max(0, Math.min(total, Math.round(Number(parsed.score ?? 0)))),
-    total_marks: total,
-    part_scores: Array.isArray(parsed.part_scores) ? parsed.part_scores.map(String) : [],
-    points_earned: Array.isArray(parsed.points_earned) ? parsed.points_earned.map(String) : [],
-    points_missed: Array.isArray(parsed.points_missed) ? parsed.points_missed.map(String) : [],
-    feedback: String(parsed.feedback || ""),
-    mode: "ai",
-  };
 }

@@ -66,6 +66,22 @@ export interface ActiveQuizSession {
   subjective?: SubjectiveQuestion;
   cheatNote?: ChapterNote | null;
   retryMode?: boolean;
+  aiGenerated?: boolean;
+  aiModel?: string;
+}
+
+interface TutorTurn {
+  role: "user" | "assistant";
+  text: string;
+}
+
+interface TutorThreadState {
+  open: boolean;
+  loading: boolean;
+  mode?: string;
+  model?: string;
+  turns: TutorTurn[];
+  draft: string;
 }
 
 interface PracticeViewProps {
@@ -84,6 +100,8 @@ interface PracticeViewProps {
   onAnswerMcq: (qIndex: number, letter: Letter) => void;
   onSubmitSubjective: (answerText: string) => void;
   onLoadAnother: () => void;
+  onGenerateFreshAi: () => void;
+  generatingAi: boolean;
   onTryAnotherChapterEssay: () => void;
   onRetryMissed: (missed: McqQuestion[]) => void;
   onOpenNotesFor: (slug: string, form: string, chapter: string) => void;
@@ -106,6 +124,8 @@ export function PracticeView({
   onAnswerMcq,
   onSubmitSubjective,
   onLoadAnother,
+  onGenerateFreshAi,
+  generatingAi,
   onTryAnotherChapterEssay,
   onRetryMissed,
   onOpenNotesFor,
@@ -118,7 +138,7 @@ export function PracticeView({
   const [draftAnswer, setDraftAnswer] = useState("");
   const [schemeOpen, setSchemeOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
-  const [tutorReplies, setTutorReplies] = useState<Record<number, { loading: boolean; mode?: string; text?: string }>>({});
+  const [tutorThreads, setTutorThreads] = useState<Record<number, TutorThreadState>>({});
 
   // Compute per-subject mastery percentage from persistent chapterStats
   function subjectMastery(slug: string): { answered: number; pct: number } {
@@ -133,9 +153,19 @@ export function PracticeView({
     return { answered: ans, pct: ans > 0 ? Math.round((cor / ans) * 100) : 0 };
   }
 
-  async function askTutor(qIndex: number, q: McqQuestion, chosen: Letter) {
+  async function sendTutorMessage(qIndex: number, q: McqQuestion, chosen: Letter, followUp?: string) {
     if (!session) return;
-    setTutorReplies((prev) => ({ ...prev, [qIndex]: { loading: true } }));
+    const prevThread = tutorThreads[qIndex] || { open: true, loading: false, turns: [], draft: "" };
+    const cleanFollowUp = (followUp ?? "").trim();
+    const nextTurns: TutorTurn[] = cleanFollowUp
+      ? [...prevThread.turns, { role: "user", text: cleanFollowUp }]
+      : prevThread.turns;
+
+    setTutorThreads((prev) => ({
+      ...prev,
+      [qIndex]: { ...prevThread, open: true, loading: true, turns: nextTurns, draft: "" },
+    }));
+
     try {
       const res = await fetch("/api/tutor", {
         method: "POST",
@@ -149,17 +179,33 @@ export function PracticeView({
           correctOption: `${q.answer}) ${q.options[q.answer]}`,
           chosenOption: `${chosen}) ${q.options[chosen]}`,
           explanation: q.explanation,
+          followUp: cleanFollowUp || undefined,
+          history: prevThread.turns,
         }),
       });
       const data = await res.json();
-      setTutorReplies((prev) => ({
+      const replyText = String(data.reply || data.error || q.explanation);
+      setTutorThreads((prev) => ({
         ...prev,
-        [qIndex]: { loading: false, mode: data.mode, text: data.reply || data.error },
+        [qIndex]: {
+          open: true,
+          loading: false,
+          mode: data.mode,
+          model: data.model,
+          turns: [...nextTurns, { role: "assistant", text: replyText }],
+          draft: "",
+        },
       }));
     } catch {
-      setTutorReplies((prev) => ({
+      setTutorThreads((prev) => ({
         ...prev,
-        [qIndex]: { loading: false, mode: "offline", text: q.explanation },
+        [qIndex]: {
+          open: true,
+          loading: false,
+          mode: "offline",
+          turns: [...nextTurns, { role: "assistant", text: q.explanation }],
+          draft: "",
+        },
       }));
     }
   }
@@ -354,7 +400,11 @@ export function PracticeView({
               <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">
                 🗣️ {session.subject.language}
               </span>
-              {session.bookLabel ? (
+              {session.aiGenerated ? (
+                <span className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-xs font-bold text-violet-800">
+                  ✨ Gemini AI Generated ({session.aiModel || "gemini"})
+                </span>
+              ) : session.bookLabel ? (
                 <span className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-xs font-bold text-violet-800">
                   📖 {session.bookLabel}
                 </span>
@@ -431,7 +481,11 @@ export function PracticeView({
         {qs.map((q, i) => {
           const chosen = answers[i];
           const isRight = chosen === q.answer;
-          const tutor = tutorReplies[i];
+          const thread = tutorThreads[i];
+          const isBm = session.subject.language === "Bahasa Melayu";
+          const quickPrompts = isBm
+            ? ["Terangkan dengan lebih mudah", "Mengapa pilihan saya salah?", "Beri contoh lain"]
+            : ["Explain simply", "Why is my choice wrong?", "Give another example"];
           return (
             <article
               key={q.id}
@@ -463,9 +517,15 @@ export function PracticeView({
                     📖 Textbook {pagesText(q.source_pages)}
                   </span>
                 )}
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-                  ✓ KSSM Verified
-                </span>
+                {q.aiGenerated ? (
+                  <span className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-xs font-bold text-violet-800">
+                    ✨ Gemini AI
+                  </span>
+                ) : (
+                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                    ✓ KSSM Verified
+                  </span>
+                )}
               </div>
 
               <div className="mt-3 whitespace-pre-wrap text-[16px] font-semibold leading-relaxed text-slate-900">
@@ -549,33 +609,100 @@ export function PracticeView({
                     </div>
                   )}
 
-                  {!isRight && (
-                    <div className="mt-3">
-                      {!tutor ? (
-                        <button
-                          type="button"
-                          onClick={() => void askTutor(i, q, chosen)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 shadow-2xs transition hover:bg-indigo-50 cursor-pointer"
-                        >
-                          <Sparkles className="h-3.5 w-3.5" />
-                          Step-by-step Tutor Breakdown
-                        </button>
-                      ) : tutor.loading ? (
-                        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          Preparing step-by-step guide...
-                        </div>
-                      ) : (
-                        <div className="mt-2 rounded-xl border border-indigo-200 bg-white p-3.5 text-xs leading-relaxed whitespace-pre-wrap text-slate-800">
-                          <div className="mb-1 flex items-center gap-1.5 text-[11px] font-extrabold text-indigo-700 uppercase">
+                  <div className="mt-3">
+                    {!thread ? (
+                      <button
+                        type="button"
+                        onClick={() => void sendTutorMessage(i, q, chosen)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 shadow-2xs transition hover:bg-indigo-50 cursor-pointer"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        {isRight ? "Ask Gemini AI Tutor" : "Step-by-step Gemini AI Tutor"}
+                      </button>
+                    ) : (
+                      <div className="mt-2 space-y-2.5 rounded-2xl border border-indigo-200 bg-white p-3.5 text-slate-800 shadow-2xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-indigo-700 uppercase">
                             <Sparkles className="h-3.5 w-3.5" />
-                            {tutor.mode === "ai" ? "Gemini AI Tutor" : "Quick Step-by-Step Guide"}
+                            {thread.mode === "ai"
+                              ? `Gemini AI Tutor${thread.model ? ` · ${thread.model}` : ""}`
+                              : "Step-by-Step Study Tutor"}
                           </div>
-                          {tutor.text}
                         </div>
-                      )}
-                    </div>
-                  )}
+
+                        <div className="space-y-2">
+                          {thread.turns.map((turn, tIdx) => (
+                            <div
+                              key={tIdx}
+                              className={`rounded-xl px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
+                                turn.role === "user"
+                                  ? "ml-6 bg-indigo-600 font-semibold text-white"
+                                  : "bg-slate-50 border border-slate-200 text-slate-800"
+                              }`}
+                            >
+                              {turn.text}
+                            </div>
+                          ))}
+                          {thread.loading && (
+                            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              Gemini Tutor is thinking...
+                            </div>
+                          )}
+                        </div>
+
+                        {!thread.loading && (
+                          <>
+                            <div className="flex flex-wrap gap-1.5 pt-1">
+                              {quickPrompts.map((qp) => (
+                                <button
+                                  key={qp}
+                                  type="button"
+                                  onClick={() => void sendTutorMessage(i, q, chosen, qp)}
+                                  className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 transition hover:bg-indigo-100 cursor-pointer"
+                                >
+                                  {qp}
+                                </button>
+                              ))}
+                            </div>
+                            <form
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                if (thread.draft.trim()) {
+                                  void sendTutorMessage(i, q, chosen, thread.draft);
+                                }
+                              }}
+                              className="flex gap-1.5 pt-1"
+                            >
+                              <input
+                                type="text"
+                                value={thread.draft}
+                                onChange={(e) =>
+                                  setTutorThreads((prev) => ({
+                                    ...prev,
+                                    [i]: { ...thread, draft: e.target.value },
+                                  }))
+                                }
+                                placeholder={
+                                  isBm
+                                    ? "Tanya soalan susulan kepada Gemini..."
+                                    : "Ask Gemini a follow-up question..."
+                                }
+                                className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-indigo-500"
+                              />
+                              <button
+                                type="submit"
+                                disabled={!thread.draft.trim()}
+                                className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-40 cursor-pointer"
+                              >
+                                <Send className="h-3 w-3" /> Ask
+                              </button>
+                            </form>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </article>
@@ -632,13 +759,26 @@ export function PracticeView({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
               <button
                 type="button"
                 onClick={onLoadAnother}
                 className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 px-4 py-3 text-sm font-bold text-white shadow-md shadow-indigo-500/20 transition hover:brightness-105 cursor-pointer"
               >
                 <Sparkles className="h-4 w-4" /> Load another set
+              </button>
+              <button
+                type="button"
+                disabled={generatingAi}
+                onClick={onGenerateFreshAi}
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-violet-300 bg-violet-50 px-3 py-3 text-sm font-bold text-violet-800 transition hover:bg-violet-100 disabled:opacity-50 cursor-pointer"
+              >
+                {generatingAi ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+                {generatingAi ? "Generating..." : "5 Fresh AI Qs"}
               </button>
               {missedQs.length > 0 ? (
                 <button
@@ -800,7 +940,9 @@ export function PracticeView({
                     Examiner&apos;s feedback
                   </span>
                   <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700">
-                    {markResult.mode === "ai" ? "✨ AI Examiner" : "⚡ Offline Rubric"}
+                    {markResult.mode === "ai"
+                      ? `✨ Gemini AI Examiner${markResult.model ? ` (${markResult.model})` : ""}`
+                      : "⚡ Offline Rubric"}
                   </span>
                 </div>
                 <p className="mt-1 text-sm font-medium leading-relaxed text-slate-800">

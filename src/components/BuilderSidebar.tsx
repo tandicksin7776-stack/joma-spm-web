@@ -29,6 +29,7 @@ interface BuilderSidebarProps {
   pageFrom: number;
   pageTo: number;
   loading: boolean;
+  generatingAi: boolean;
   onSubjectChange: (slug: string) => void;
   onFormChange: (form: string) => void;
   onChapterChange: (chapter: string) => void;
@@ -41,6 +42,7 @@ interface BuilderSidebarProps {
   onPdfLoaded: (file: File | null, meta: LoadedPdf | null, from: number, to: number) => void;
   onPageRangeChange: (from: number, to: number) => void;
   onGenerate: () => void;
+  onGenerateAi: () => void;
 }
 
 export function BuilderSidebar({
@@ -59,6 +61,7 @@ export function BuilderSidebar({
   pageFrom,
   pageTo,
   loading,
+  generatingAi,
   onSubjectChange,
   onFormChange,
   onChapterChange,
@@ -71,6 +74,7 @@ export function BuilderSidebar({
   onPdfLoaded,
   onPageRangeChange,
   onGenerate,
+  onGenerateAi,
 }: BuilderSidebarProps) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [pdfReading, setPdfReading] = useState(false);
@@ -488,7 +492,7 @@ export function BuilderSidebar({
 
           <button
             type="button"
-            disabled={loading}
+            disabled={loading || generatingAi}
             onClick={onGenerate}
             className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 px-4 py-3 text-sm font-bold text-white shadow-md shadow-indigo-500/25 transition hover:-translate-y-0.5 hover:brightness-105 disabled:opacity-60 cursor-pointer"
           >
@@ -502,8 +506,24 @@ export function BuilderSidebar({
               : "Load a subjective question"}
           </button>
 
+          {mode === "mcq" && (
+            <button
+              type="button"
+              disabled={loading || generatingAi}
+              onClick={onGenerateAi}
+              className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-violet-300 bg-violet-50 px-3.5 py-2.5 text-xs font-bold text-violet-800 transition hover:border-violet-400 hover:bg-violet-100 disabled:opacity-60 cursor-pointer"
+            >
+              {generatingAi ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              {generatingAi ? "Gemini generating 5 fresh MCQs..." : "✨ Generate 5 Fresh Gemini AI MCQs"}
+            </button>
+          )}
+
           <p className="mt-2 text-center text-[11px] font-medium text-slate-500">
-            ⚡ Instant · {subject.language} · Local KSSM Bank
+            ⚡ Instant · {subject.language} · Local Bank + Gemini AI
           </p>
         </>
       )}
