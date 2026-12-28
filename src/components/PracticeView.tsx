@@ -7,10 +7,12 @@ import {
   ChevronUp,
   Home,
   Loader2,
+  MessageSquare,
   RotateCcw,
   Send,
   Sparkles,
 } from "lucide-react";
+import type { PinnedQuestionContext } from "./GeminiChatSidebar";
 import {
   EXAMINER_TIPS,
   QUICK_STARTS,
@@ -106,6 +108,8 @@ interface PracticeViewProps {
   onRetryMissed: (missed: McqQuestion[]) => void;
   onOpenNotesFor: (slug: string, form: string, chapter: string) => void;
   onBackHome: () => void;
+  onAskChatbot?: (q: PinnedQuestionContext) => void;
+  compactGrid?: boolean;
 }
 
 export function PracticeView({
@@ -130,6 +134,8 @@ export function PracticeView({
   onRetryMissed,
   onOpenNotesFor,
   onBackHome,
+  onAskChatbot,
+  compactGrid = false,
 }: PracticeViewProps) {
   const tipIdx =
     selectedSubject.slug.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0) %
@@ -257,7 +263,7 @@ export function PracticeView({
             Pick any subject below, then press <strong className="text-slate-800">Load</strong> in
             the builder on the left.
           </p>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className={`grid grid-cols-2 gap-2.5 ${compactGrid ? "sm:grid-cols-3 2xl:grid-cols-4" : "sm:grid-cols-4"}`}>
             {subjects.map((s) => {
               const selected = s.slug === selectedSubject.slug;
               const span = s.forms.length === 5 ? "F1–F5" : "F4–F5";
@@ -525,6 +531,23 @@ export function PracticeView({
                   <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
                     ✓ KSSM Verified
                   </span>
+                )}
+                {onAskChatbot && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAskChatbot({
+                        label: `Q${i + 1}`,
+                        kind: "mcq",
+                        question: q.question,
+                        options: q.options,
+                        isAnswered: Boolean(chosen),
+                      })
+                    }
+                    className="ml-auto inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 transition hover:border-indigo-400 hover:bg-indigo-100 cursor-pointer"
+                  >
+                    <MessageSquare className="h-3 w-3" /> Ask AI
+                  </button>
                 )}
               </div>
 
@@ -882,6 +905,27 @@ export function PracticeView({
         )}
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+          {onAskChatbot && (
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
+                Structured / Essay Question
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  onAskChatbot({
+                    label: "Subjective",
+                    kind: "subjective",
+                    question: sq.question,
+                    isAnswered: Boolean(markResult),
+                  })
+                }
+                className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 transition hover:border-indigo-400 hover:bg-indigo-100 cursor-pointer"
+              >
+                <MessageSquare className="h-3 w-3" /> Ask Gemini AI
+              </button>
+            </div>
+          )}
           <div className="whitespace-pre-wrap text-[16px] font-semibold leading-relaxed text-slate-900">
             {sq.question}
           </div>

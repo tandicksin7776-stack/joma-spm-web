@@ -3,6 +3,11 @@ import type { z } from "zod";
 
 export type AiProviderKind = "gemini-direct" | "vercel-ai-gateway" | "offline";
 
+export interface GeminiChatMessage {
+  role: "user" | "assistant";
+  text: string;
+}
+
 export interface AiStatusInfo {
   configured: boolean;
   provider: AiProviderKind;
@@ -116,15 +121,27 @@ function stripJsonFences(raw: string): string {
  */
 export async function geminiGenerateText(params: {
   instructions: string;
-  prompt: string;
+  prompt?: string;
+  messages?: GeminiChatMessage[];
   temperature?: number;
   maxOutputTokens?: number;
 }): Promise<{ text: string; provider: AiProviderKind; model: string } | null> {
-  const { instructions, prompt, temperature = 0.3, maxOutputTokens = 650 } = params;
+  const { instructions, prompt, messages, temperature = 0.3, maxOutputTokens = 650 } = params;
+  const turns: GeminiChatMessage[] =
+    messages && messages.length > 0
+      ? messages
+      : prompt
+        ? [{ role: "user", text: prompt }]
+        : [];
+  if (turns.length === 0) return null;
 
   const directKey = getDirectKey();
   if (directKey) {
-    const tokenBudget = Math.max(maxOutputTokens, 1400);
+    const tokenBudget = Math.max(maxOutputTokens, 1600);
+    const contents = turns.map((m) => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text: m.text }],
+    }));
     for (const model of getDirectModels()) {
       for (const ep of getDirectEndpoints(model, directKey)) {
         try {
@@ -133,7 +150,7 @@ export async function geminiGenerateText(params: {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: instructions }] },
-              contents: [{ role: "user", parts: [{ text: prompt }] }],
+              contents,
               generationConfig: { temperature, maxOutputTokens: tokenBudget },
             }),
           });
@@ -164,7 +181,7 @@ export async function geminiGenerateText(params: {
       const result = await generateText({
         model,
         instructions,
-        prompt,
+        messages: turns.map((m) => ({ role: m.role, content: m.text })),
         temperature,
         maxOutputTokens,
       });

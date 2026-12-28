@@ -1,7 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, BookOpen, Cloud, HardDrive, Pin, Sparkles, Target, Timer } from "lucide-react";
+import {
+  BarChart3,
+  BookOpen,
+  Cloud,
+  HardDrive,
+  MessageSquare,
+  Pin,
+  Sparkles,
+  Target,
+  Timer,
+} from "lucide-react";
 import {
   buildPageTokenMap,
   fetchSubjectNotes,
@@ -35,6 +45,7 @@ import type {
   SubjectMeta,
 } from "@/lib/types";
 import { BuilderSidebar } from "./BuilderSidebar";
+import { GeminiChatSidebar, type PinnedQuestionContext } from "./GeminiChatSidebar";
 import { MasteryModal } from "./MasteryModal";
 import { MistakesView } from "./MistakesView";
 import { MockExamView } from "./MockExamView";
@@ -94,6 +105,10 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const [progress, setProgress] = useState<ProgressState>(DEFAULT_PROGRESS);
   const [hydrated, setHydrated] = useState<boolean>(false);
   const [masteryOpen, setMasteryOpen] = useState<boolean>(false);
+  const [chatDesktopOpen, setChatDesktopOpen] = useState<boolean>(true);
+  const [chatMobileOpen, setChatMobileOpen] = useState<boolean>(false);
+  const [pinnedQuestion, setPinnedQuestion] = useState<PinnedQuestionContext | null>(null);
+  const [chatFocusTrigger, setChatFocusTrigger] = useState<number>(0);
   const cloudSync = isCloudEnabled();
 
   useEffect(() => {
@@ -161,11 +176,13 @@ export function JomAApp({ manifest }: JomAAppProps) {
         : nextSubj.forms[0];
     setForm(nextForm);
     setChapter("");
+    setPinnedQuestion(null);
   }
 
   function handleFormChange(nextForm: string) {
     setForm(nextForm);
     setChapter("");
+    setPinnedQuestion(null);
   }
 
   const runGeneration = useCallback(
@@ -179,6 +196,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
       useSyllabus?: boolean;
     }) => {
       setErrorMsg(null);
+      setPinnedQuestion(null);
       setLoadingQuiz(true);
       try {
         const targetSlug = override?.slug ?? subject.slug;
@@ -470,6 +488,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
       setElapsedDone(null);
       setMarkResult(null);
       setSubmittedAnswer("");
+      setPinnedQuestion(null);
       setActiveTab("practice");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not generate Gemini AI questions.");
@@ -482,6 +501,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
     setSubjectSlug(slug);
     setForm(f);
     setChapter(ch);
+    setPinnedQuestion(null);
     setActiveTab("notes");
   }
 
@@ -574,8 +594,49 @@ export function JomAApp({ manifest }: JomAAppProps) {
     },
   ];
 
+  function handleAskAboutQuestion(q: PinnedQuestionContext) {
+    setPinnedQuestion(q);
+    if (typeof window !== "undefined" && window.innerWidth >= 1280) {
+      setChatDesktopOpen(true);
+    } else {
+      setChatMobileOpen(true);
+    }
+    setChatFocusTrigger((n) => n + 1);
+  }
+
+  // Derive live active question context automatically for the side Gemini Chatbot
+  const autoActiveQuestion: PinnedQuestionContext | null = (() => {
+    if (activeTab !== "practice" || !session) return null;
+    if (session.kind === "subjective" && session.subjective) {
+      return {
+        label: "Subjective",
+        kind: "subjective",
+        question: session.subjective.question,
+        isAnswered: Boolean(markResult),
+      };
+    }
+    if (session.kind === "mcq" && session.questions?.length) {
+      const idx = session.questions.findIndex((_, i) => !answers[i]);
+      const targetIdx = idx === -1 ? session.questions.length - 1 : idx;
+      const q = session.questions[targetIdx];
+      return {
+        label: `Q${targetIdx + 1}`,
+        kind: "mcq",
+        question: q.question,
+        options: q.options,
+        isAnswered: Boolean(answers[targetIdx]),
+      };
+    }
+    return null;
+  })();
+
+  const aiModelLabel = aiStatus?.configured ? aiStatus.model : "Offline Fallback";
+
   return (
-    <div className="mx-auto flex min-h-screen max-w-[1260px] flex-col px-4 pt-4 pb-24 sm:px-6 md:pb-10">
+    <div className="mx-auto flex min-h-screen w-full max-w-[1580px] items-start gap-5 px-3 pt-4 pb-24 sm:px-5 md:pb-10">
+      <div
+        className={`flex min-w-0 flex-1 flex-col ${chatDesktopOpen ? "" : "mx-auto max-w-[1260px]"}`}
+      >
       {/* Hero Banner */}
       <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#1e1b4b] via-[#312e81] to-[#4338ca] px-6 py-6 text-white shadow-xl shadow-indigo-950/20">
         <div
@@ -614,6 +675,19 @@ export function JomAApp({ manifest }: JomAAppProps) {
                   className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-white transition hover:bg-white/25 cursor-pointer"
                 >
                   <BarChart3 className="h-3 w-3" /> My Progress
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== "undefined" && window.innerWidth >= 1280) {
+                      setChatDesktopOpen((v) => !v);
+                    } else {
+                      setChatMobileOpen((v) => !v);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-100 transition hover:bg-amber-400/30 cursor-pointer"
+                >
+                  <MessageSquare className="h-3 w-3" /> AI Chat
                 </button>
               </div>
               <h1 className="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
@@ -729,7 +803,11 @@ export function JomAApp({ manifest }: JomAAppProps) {
             onBackToPractice={() => setActiveTab("practice")}
           />
         ) : (
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[360px_1fr]">
+          <div
+            className={`grid grid-cols-1 items-start gap-5 ${
+              chatDesktopOpen ? "lg:grid-cols-[310px_1fr]" : "lg:grid-cols-[360px_1fr]"
+            }`}
+          >
             <div className={session || activeTab === "notes" ? "order-2 lg:order-1" : "order-1"}>
               <BuilderSidebar
                 subjects={subjects}
@@ -823,8 +901,11 @@ export function JomAApp({ manifest }: JomAAppProps) {
                   onBackHome={() => {
                     setSession(null);
                     setMarkResult(null);
+                    setPinnedQuestion(null);
                     setActiveTab("practice");
                   }}
+                  onAskChatbot={handleAskAboutQuestion}
+                  compactGrid={chatDesktopOpen}
                 />
               )}
             </div>
@@ -837,6 +918,27 @@ export function JomAApp({ manifest }: JomAAppProps) {
         Chapters · {totalQ.toLocaleString()} Local Questions &amp; Revision Notes. Check anything
         unclear with your teacher or KPM textbook.
       </footer>
+      </div>
+
+      {/* Right-Side Context-Aware Gemini Study Chatbot */}
+      <GeminiChatSidebar
+        desktopOpen={chatDesktopOpen}
+        mobileOpen={chatMobileOpen}
+        onToggleDesktop={() => setChatDesktopOpen((v) => !v)}
+        onSetMobileOpen={setChatMobileOpen}
+        context={{
+          tab: activeTab,
+          subject: session?.subject.name ?? subject.name,
+          form: session?.form ?? form,
+          chapter: session?.chapter ?? chapter,
+          language: session?.subject.language ?? subject.language,
+          activeQuestion: autoActiveQuestion,
+        }}
+        pinnedQuestion={pinnedQuestion}
+        onClearPinnedQuestion={() => setPinnedQuestion(null)}
+        aiModelLabel={aiModelLabel}
+        focusTrigger={chatFocusTrigger}
+      />
 
       <MasteryModal
         open={masteryOpen}
