@@ -1,4 +1,4 @@
--- JomA+ SPM KSSM: Cloud Sync & Township/School Community Leaderboard
+-- JomA+ SPM KSSM: Cloud Sync & Malaysia SPM Community Leaderboard
 -- Hardened with strict Row Level Security (RLS), explicit role grants, and query indexes.
 
 create or replace function public.set_updated_at()
@@ -16,7 +16,7 @@ $$;
 create table if not exists public.student_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null check (char_length(trim(display_name)) between 1 and 40),
-  township text not null default 'Other Malaysia' check (char_length(trim(township)) between 1 and 60),
+  state text not null default 'Selangor' check (char_length(trim(state)) between 1 and 60),
   school_name text not null default '' check (char_length(school_name) <= 80),
   xp integer not null default 0 check (xp >= 0),
   streak integer not null default 0 check (streak >= 0),
@@ -31,8 +31,8 @@ create table if not exists public.student_profiles (
 create index if not exists idx_student_profiles_xp_desc
   on public.student_profiles (xp desc, best_streak desc);
 
-create index if not exists idx_student_profiles_township_xp
-  on public.student_profiles (township, xp desc);
+create index if not exists idx_student_profiles_state_xp
+  on public.student_profiles (state, xp desc);
 
 drop trigger if exists trg_student_profiles_updated_at on public.student_profiles;
 create trigger trg_student_profiles_updated_at

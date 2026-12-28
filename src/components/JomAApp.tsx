@@ -154,7 +154,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
             prof
               ? {
                   display_name: prof.display_name,
-                  township: prof.township,
+                  state: prof.state,
                   school_name: prof.school_name,
                 }
               : null

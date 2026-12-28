@@ -72,7 +72,7 @@ export function saveProgress(
         cloudUser.profile
           ? {
               display_name: cloudUser.profile.display_name,
-              township: cloudUser.profile.township,
+              state: cloudUser.profile.state,
               school_name: cloudUser.profile.school_name,
             }
           : null
@@ -121,7 +121,7 @@ export function mergeProgress(local: ProgressState, remote: ProgressState): Prog
 export async function syncUserOnSignIn(
   userId: string,
   local: ProgressState,
-  profileMeta?: { display_name: string; township: string; school_name: string } | null
+  profileMeta?: { display_name: string; state: string; school_name: string } | null
 ): Promise<ProgressState> {
   const remote = await pullUserProgressFromCloud(userId);
   const merged = remote ? mergeProgress(local, remote) : local;

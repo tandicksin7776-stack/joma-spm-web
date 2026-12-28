@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  Building2,
   CheckCircle2,
   Cloud,
   Loader2,
   LogOut,
+  MapPin,
   RefreshCw,
   Trophy,
   UserCheck,
@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import {
-  SIME_DARBY_TOWNSHIPS,
+  MALAYSIA_STATES,
   fetchCommunityOverview,
   fetchLeaderboard,
   fetchMyProfile,
@@ -54,13 +54,13 @@ export function CommunityModal({
   onAuthChange,
 }: CommunityModalProps) {
   const [tab, setTab] = useState<"leaderboard" | "account">(initialTab);
-  const [townshipFilter, setTownshipFilter] = useState<string>("ALL");
+  const [stateFilter, setStateFilter] = useState<string>("ALL");
   const [rows, setRows] = useState<StudentProfile[]>([]);
   const [overview, setOverview] = useState<CommunityOverview>({
     totalStudents: 0,
     totalAnswered: 0,
     totalXp: 0,
-    townshipRankings: [],
+    stateRankings: [],
   });
   const [loadingBoard, setLoadingBoard] = useState(false);
 
@@ -69,17 +69,17 @@ export function CommunityModal({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState(myProfile?.display_name || "");
-  const [township, setTownship] = useState<string>(myProfile?.township || SIME_DARBY_TOWNSHIPS[0]);
+  const [studentState, setStudentState] = useState<string>(myProfile?.state || MALAYSIA_STATES[0]);
   const [schoolName, setSchoolName] = useState(myProfile?.school_name || "");
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const loadBoard = useCallback(async (selectedTownship: string) => {
+  const loadBoard = useCallback(async (selectedState: string) => {
     setLoadingBoard(true);
     try {
       const [lb, ov] = await Promise.all([
-        fetchLeaderboard(selectedTownship, 50),
+        fetchLeaderboard(selectedState, 50),
         fetchCommunityOverview(),
       ]);
       setRows(lb);
@@ -98,15 +98,15 @@ export function CommunityModal({
       setTab(initialTab);
       if (myProfile) {
         setDisplayName(myProfile.display_name);
-        setTownship(myProfile.township);
+        setStudentState(myProfile.state);
         setSchoolName(myProfile.school_name);
       }
-      await loadBoard(townshipFilter);
+      await loadBoard(stateFilter);
     })();
     return () => {
       active = false;
     };
-  }, [open, initialTab, myProfile, townshipFilter, loadBoard]);
+  }, [open, initialTab, myProfile, stateFilter, loadBoard]);
 
   if (!open) return null;
 
@@ -129,7 +129,7 @@ export function CommunityModal({
           email,
           password,
           displayName,
-          township,
+          state: studentState,
           schoolName,
         });
         if (res.error) {
@@ -146,14 +146,14 @@ export function CommunityModal({
         if (res.user) {
           const meta = {
             display_name: displayName.trim(),
-            township,
+            state: studentState,
             school_name: schoolName.trim(),
           };
           const merged = await syncUserOnSignIn(res.user.id, progress, meta);
           const prof = await fetchMyProfile(res.user.id);
           onAuthChange(res.user, prof, merged);
           setStatusMsg("Signed up & synced to Supabase Cloud! You are live on the leaderboard.");
-          await loadBoard(townshipFilter);
+          await loadBoard(stateFilter);
         }
       } else {
         const res = await signInStudent(email, password);
@@ -166,21 +166,21 @@ export function CommunityModal({
           const fallbackMeta = prof
             ? {
                 display_name: prof.display_name,
-                township: prof.township,
+                state: prof.state,
                 school_name: prof.school_name,
               }
             : {
                 display_name:
                   displayName.trim() ||
                   (res.user.email ? res.user.email.split("@")[0] : "SPM Scholar"),
-                township,
+                state: studentState,
                 school_name: schoolName.trim(),
               };
           const merged = await syncUserOnSignIn(res.user.id, progress, fallbackMeta);
           if (!prof) prof = await fetchMyProfile(res.user.id);
           onAuthChange(res.user, prof, merged);
           setStatusMsg("Welcome back! Progress synced from Supabase Cloud.");
-          await loadBoard(townshipFilter);
+          await loadBoard(stateFilter);
         }
       }
     } finally {
@@ -197,7 +197,7 @@ export function CommunityModal({
     try {
       const meta = {
         display_name: displayName.trim() || "SPM Scholar",
-        township,
+        state: studentState,
         school_name: schoolName.trim(),
       };
       const { profile, error } = await upsertMyProfile(authUser.id, meta, progress);
@@ -208,7 +208,7 @@ export function CommunityModal({
       await pushUserProgressToCloud(authUser.id, progress, meta);
       onAuthChange(authUser, profile);
       setStatusMsg("Profile & progress synced to Supabase Cloud!");
-      await loadBoard(townshipFilter);
+      await loadBoard(stateFilter);
     } finally {
       setBusy(false);
     }
@@ -237,7 +237,7 @@ export function CommunityModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-xs sm:p-5"
       role="dialog"
       aria-modal="true"
-      aria-label="Township Leaderboard and Supabase Cloud Sync"
+      aria-label="SPM Leaderboard and Supabase Cloud Sync"
       onClick={onClose}
     >
       <div
@@ -252,10 +252,10 @@ export function CommunityModal({
             </div>
             <div>
               <h2 className="font-display text-lg font-extrabold tracking-tight">
-                Township Community &amp; Cloud Sync
+                SPM Community &amp; Cloud Sync
               </h2>
               <p className="text-xs text-indigo-200">
-                Powered by Supabase Postgres · Multi-device sync &amp; Sime Darby Township Leaderboard
+                Powered by Supabase Postgres · Multi-device sync &amp; Malaysia SPM Leaderboard
               </p>
             </div>
           </div>
@@ -280,7 +280,7 @@ export function CommunityModal({
                 : "text-slate-600 hover:text-indigo-700"
             }`}
           >
-            <Trophy className="h-3.5 w-3.5" /> Township Leaderboard
+            <Trophy className="h-3.5 w-3.5" /> SPM Leaderboard
           </button>
           <button
             type="button"
@@ -328,24 +328,24 @@ export function CommunityModal({
                 </div>
               </div>
 
-              {/* Top Townships Mini Strip */}
-              {overview.townshipRankings.length > 0 && (
+              {/* Top States Mini Strip */}
+              {overview.stateRankings.length > 0 && (
                 <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
                   <div className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider text-slate-600 uppercase">
-                    <Building2 className="h-3.5 w-3.5 text-indigo-600" /> Top Townships by Total XP
+                    <MapPin className="h-3.5 w-3.5 text-indigo-600" /> Top States by Total XP
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {overview.townshipRankings.map((tr, i) => (
+                    {overview.stateRankings.map((sr, i) => (
                       <button
-                        key={tr.township}
+                        key={sr.state}
                         type="button"
-                        onClick={() => setTownshipFilter(tr.township)}
+                        onClick={() => setStateFilter(sr.state)}
                         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs transition hover:border-indigo-400 cursor-pointer"
                       >
                         <span>{rankBadge(i)}</span>
-                        <span>{tr.township}</span>
+                        <span>{sr.state}</span>
                         <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-extrabold text-indigo-700">
-                          {tr.totalXp.toLocaleString()} XP
+                          {sr.totalXp.toLocaleString()} XP
                         </span>
                       </button>
                     ))}
@@ -357,7 +357,7 @@ export function CommunityModal({
               {!authUser && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3">
                   <div className="text-xs font-semibold text-indigo-950">
-                    <strong className="font-extrabold">Join your township on the board!</strong>{" "}
+                    <strong className="font-extrabold">Join the Malaysia SPM Leaderboard!</strong>{" "}
                     Sign in free to sync your {progress.xp} XP across devices and represent your school.
                   </div>
                   <button
@@ -375,33 +375,33 @@ export function CommunityModal({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setTownshipFilter("ALL")}
+                    onClick={() => setStateFilter("ALL")}
                     className={`rounded-full border px-3 py-1 text-xs font-bold transition cursor-pointer ${
-                      townshipFilter === "ALL"
+                      stateFilter === "ALL"
                         ? "border-indigo-600 bg-indigo-600 text-white"
                         : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300"
                     }`}
                   >
-                    All Townships
+                    All States
                   </button>
-                  {SIME_DARBY_TOWNSHIPS.slice(0, 6).map((tw) => (
+                  {MALAYSIA_STATES.slice(0, 7).map((st) => (
                     <button
-                      key={tw}
+                      key={st}
                       type="button"
-                      onClick={() => setTownshipFilter(tw)}
+                      onClick={() => setStateFilter(st)}
                       className={`rounded-full border px-3 py-1 text-xs font-bold transition cursor-pointer ${
-                        townshipFilter === tw
+                        stateFilter === st
                           ? "border-indigo-600 bg-indigo-600 text-white"
                           : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300"
                       }`}
                     >
-                      {tw}
+                      {st}
                     </button>
                   ))}
                 </div>
                 <button
                   type="button"
-                  onClick={() => void loadBoard(townshipFilter)}
+                  onClick={() => void loadBoard(stateFilter)}
                   disabled={loadingBoard}
                   className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
@@ -421,7 +421,7 @@ export function CommunityModal({
                   <Users className="mx-auto h-8 w-8 text-slate-400" />
                   <div className="mt-2 text-sm font-extrabold text-slate-800">
                     Be the first SPM scholar from{" "}
-                    {townshipFilter === "ALL" ? "Malaysia" : townshipFilter}!
+                    {stateFilter === "ALL" ? "Malaysia" : stateFilter}!
                   </div>
                   <p className="mt-1 text-xs text-slate-500">
                     Create a free student account in 10 seconds to claim the #1 spot on Supabase.
@@ -465,7 +465,7 @@ export function CommunityModal({
                             </div>
                             <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-500">
                               <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-700">
-                                📍 {r.township}
+                                📍 {r.state}
                               </span>
                               {r.school_name && <span className="truncate">· {r.school_name}</span>}
                             </div>
@@ -546,16 +546,16 @@ export function CommunityModal({
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-bold text-slate-700">
-                      Township / Community
+                      State
                     </label>
                     <select
-                      value={township}
-                      onChange={(e) => setTownship(e.target.value)}
+                      value={studentState}
+                      onChange={(e) => setStudentState(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
                     >
-                      {SIME_DARBY_TOWNSHIPS.map((tw) => (
-                        <option key={tw} value={tw}>
-                          {tw}
+                      {MALAYSIA_STATES.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
                         </option>
                       ))}
                     </select>
@@ -637,16 +637,16 @@ export function CommunityModal({
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Township / Community
+                        State
                       </label>
                       <select
-                        value={township}
-                        onChange={(e) => setTownship(e.target.value)}
+                        value={studentState}
+                        onChange={(e) => setStudentState(e.target.value)}
                         className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
                       >
-                        {SIME_DARBY_TOWNSHIPS.map((tw) => (
-                          <option key={tw} value={tw}>
-                            {tw}
+                        {MALAYSIA_STATES.map((st) => (
+                          <option key={st} value={st}>
+                            {st}
                           </option>
                         ))}
                       </select>

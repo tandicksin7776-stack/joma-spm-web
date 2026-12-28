@@ -4,23 +4,29 @@ import type { ProgressState } from "./types";
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const SUPABASE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 
-export const SIME_DARBY_TOWNSHIPS = [
-  "City of Elmina",
-  "Bandar Bukit Raja",
-  "Ara Damansara",
-  "Subang Jaya City Centre",
-  "Serenia City",
-  "Bandar Ainsdale",
-  "Nilai Impian",
-  "KLGCC / Bukit Kiara",
-  "KL East / Melawati",
-  "Other Malaysia",
+export const MALAYSIA_STATES = [
+  "Selangor",
+  "Kuala Lumpur",
+  "Johor",
+  "Penang",
+  "Perak",
+  "Sabah",
+  "Sarawak",
+  "Melaka",
+  "Negeri Sembilan",
+  "Pahang",
+  "Kedah",
+  "Kelantan",
+  "Terengganu",
+  "Perlis",
+  "Putrajaya",
+  "Labuan",
 ] as const;
 
 export interface StudentProfile {
   user_id: string;
   display_name: string;
-  township: string;
+  state: string;
   school_name: string;
   xp: number;
   streak: number;
@@ -40,7 +46,7 @@ export interface CommunityOverview {
   totalStudents: number;
   totalAnswered: number;
   totalXp: number;
-  townshipRankings: Array<{ township: string; students: number; totalXp: number }>;
+  stateRankings: Array<{ state: string; students: number; totalXp: number }>;
 }
 
 let client: SupabaseClient | null = null;
@@ -79,7 +85,7 @@ export async function signUpStudent(params: {
   email: string;
   password: string;
   displayName: string;
-  township: string;
+  state: string;
   schoolName: string;
 }): Promise<{ user: AuthUserInfo | null; needsConfirmation: boolean; error?: string }> {
   const sb = getSupabase();
@@ -90,7 +96,7 @@ export async function signUpStudent(params: {
     options: {
       data: {
         display_name: params.displayName.trim().slice(0, 40),
-        township: params.township.trim().slice(0, 60),
+        state: params.state.trim().slice(0, 60),
         school_name: params.schoolName.trim().slice(0, 80),
       },
     },
@@ -143,7 +149,7 @@ export async function fetchMyProfile(userId: string): Promise<StudentProfile | n
     const { data, error } = await sb
       .from("student_profiles")
       .select(
-        "user_id, display_name, township, school_name, xp, streak, best_streak, answered, correct, mock_exams, updated_at"
+        "user_id, display_name, state, school_name, xp, streak, best_streak, answered, correct, mock_exams, updated_at"
       )
       .eq("user_id", userId)
       .maybeSingle();
@@ -156,7 +162,7 @@ export async function fetchMyProfile(userId: string): Promise<StudentProfile | n
 
 export async function upsertMyProfile(
   userId: string,
-  meta: { display_name: string; township: string; school_name: string },
+  meta: { display_name: string; state: string; school_name: string },
   state: ProgressState
 ): Promise<{ profile: StudentProfile | null; error?: string }> {
   const sb = getSupabase();
@@ -166,7 +172,7 @@ export async function upsertMyProfile(
   const row = {
     user_id: userId,
     display_name: meta.display_name.trim().slice(0, 40) || "SPM Scholar",
-    township: meta.township.trim().slice(0, 60) || "Other Malaysia",
+    state: meta.state.trim().slice(0, 60) || "Selangor",
     school_name: meta.school_name.trim().slice(0, 80),
     xp: Math.max(0, Math.floor(state.xp)),
     streak: Math.max(0, Math.floor(state.streak)),
@@ -179,7 +185,7 @@ export async function upsertMyProfile(
     .from("student_profiles")
     .upsert(row, { onConflict: "user_id" })
     .select(
-      "user_id, display_name, township, school_name, xp, streak, best_streak, answered, correct, mock_exams, updated_at"
+      "user_id, display_name, state, school_name, xp, streak, best_streak, answered, correct, mock_exams, updated_at"
     )
     .single();
   if (error) return { profile: null, error: error.message };
@@ -189,7 +195,7 @@ export async function upsertMyProfile(
 export async function pushUserProgressToCloud(
   userId: string,
   state: ProgressState,
-  profileMeta?: { display_name: string; township: string; school_name: string } | null
+  profileMeta?: { display_name: string; state: string; school_name: string } | null
 ): Promise<boolean> {
   const sb = getSupabase();
   if (!sb) return false;
@@ -265,7 +271,7 @@ export async function pullUserProgressFromCloud(userId: string): Promise<Progres
 }
 
 export async function fetchLeaderboard(
-  township?: string,
+  stateFilter?: string,
   limit = 50
 ): Promise<StudentProfile[]> {
   const sb = getSupabase();
@@ -274,14 +280,14 @@ export async function fetchLeaderboard(
     let query = sb
       .from("student_profiles")
       .select(
-        "user_id, display_name, township, school_name, xp, streak, best_streak, answered, correct, mock_exams, updated_at"
+        "user_id, display_name, state, school_name, xp, streak, best_streak, answered, correct, mock_exams, updated_at"
       )
       .order("xp", { ascending: false })
       .order("best_streak", { ascending: false })
       .limit(limit);
 
-    if (township && township !== "ALL") {
-      query = query.eq("township", township);
+    if (stateFilter && stateFilter !== "ALL") {
+      query = query.eq("state", stateFilter);
     }
     const { data, error } = await query;
     if (error || !data) return [];
@@ -294,40 +300,40 @@ export async function fetchLeaderboard(
 export async function fetchCommunityOverview(): Promise<CommunityOverview> {
   const sb = getSupabase();
   if (!sb) {
-    return { totalStudents: 0, totalAnswered: 0, totalXp: 0, townshipRankings: [] };
+    return { totalStudents: 0, totalAnswered: 0, totalXp: 0, stateRankings: [] };
   }
   try {
     const { data, error } = await sb
       .from("student_profiles")
-      .select("township, xp, answered")
+      .select("state, xp, answered")
       .limit(500);
     if (error || !data) {
-      return { totalStudents: 0, totalAnswered: 0, totalXp: 0, townshipRankings: [] };
+      return { totalStudents: 0, totalAnswered: 0, totalXp: 0, stateRankings: [] };
     }
-    const rows = data as Array<{ township: string; xp: number; answered: number }>;
+    const rows = data as Array<{ state: string; xp: number; answered: number }>;
     let totalAnswered = 0;
     let totalXp = 0;
-    const byTownship = new Map<string, { students: number; totalXp: number }>();
+    const byState = new Map<string, { students: number; totalXp: number }>();
     for (const r of rows) {
       totalAnswered += Number(r.answered || 0);
       totalXp += Number(r.xp || 0);
-      const t = r.township || "Other Malaysia";
-      const cur = byTownship.get(t) || { students: 0, totalXp: 0 };
+      const stName = r.state || "Selangor";
+      const cur = byState.get(stName) || { students: 0, totalXp: 0 };
       cur.students += 1;
       cur.totalXp += Number(r.xp || 0);
-      byTownship.set(t, cur);
+      byState.set(stName, cur);
     }
-    const townshipRankings = Array.from(byTownship.entries())
-      .map(([township, st]) => ({ township, ...st }))
+    const stateRankings = Array.from(byState.entries())
+      .map(([state, st]) => ({ state, ...st }))
       .sort((a, b) => b.totalXp - a.totalXp)
       .slice(0, 5);
     return {
       totalStudents: rows.length,
       totalAnswered,
       totalXp,
-      townshipRankings,
+      stateRankings,
     };
   } catch {
-    return { totalStudents: 0, totalAnswered: 0, totalXp: 0, townshipRankings: [] };
+    return { totalStudents: 0, totalAnswered: 0, totalXp: 0, stateRankings: [] };
   }
 }
