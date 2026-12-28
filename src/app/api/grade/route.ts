@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { geminiGenerateObject } from "@/lib/gemini";
+import { geminiGenerateObject, type GeminiImageInput } from "@/lib/gemini";
 import { markSubjectiveOffline } from "@/lib/grader";
+import { sanitizeImageInput } from "@/lib/image";
 import { checkRateLimit } from "@/lib/rateLimit";
 import type { MarkResult } from "@/lib/types";
+
+export const maxDuration = 45;
 
 interface GradeBody {
   subject: string;
@@ -16,6 +19,7 @@ interface GradeBody {
     model_answer?: string;
   };
   studentAnswer: string;
+  answerImage?: GeminiImageInput | null;
 }
 
 const GradeSchema = z.object({
@@ -38,8 +42,12 @@ export async function POST(req: Request) {
 
     const body = (await req.json()) as GradeBody;
     const answer = String(body.studentAnswer || "").trim().slice(0, 10000);
-    if (!answer) {
-      return NextResponse.json({ error: "Please write an answer first." }, { status: 400 });
+    const answerImage = sanitizeImageInput(body.answerImage);
+    if (!answer && !answerImage) {
+      return NextResponse.json(
+        { error: "Please write an answer or upload a photo of your handwritten working first." },
+        { status: 400 }
+      );
     }
 
     const total = Math.max(1, Number(body.question?.total_marks || 10));
@@ -49,6 +57,9 @@ export async function POST(req: Request) {
       instructions:
         `You are an official Malaysian SPM KSSM examiner for ${body.subject} (${body.form}). ` +
         `Mark the student's answer strictly and semantically against the official marking scheme (maximum ${total} marks). ` +
+        (answerImage
+          ? `The student attached a photo of their handwritten answer / working / diagram. Read the handwritten photo thoroughly (plus any typed text) and award marks for every valid step, formula, diagram label, and final answer shown in the photo. `
+          : "") +
         `Award marks for valid paraphrasing/synonyms of scheme points, and do NOT award marks for random keyword stuffing without correct meaning. ` +
         `Write all feedback in ${isBm ? "Bahasa Melayu" : "English"} using plain text and Unicode math symbols (NO LaTeX).`,
       prompt: [
@@ -57,8 +68,11 @@ export async function POST(req: Request) {
         `OFFICIAL MARKING SCHEME:\n${(body.question.marking_scheme || []).join("\n")}`,
         body.question.model_answer ? `\nMODEL ANSWER:\n${body.question.model_answer}` : "",
         "",
-        `STUDENT ANSWER:\n${answer}`,
+        answer
+          ? `STUDENT TYPED ANSWER:\n${answer}`
+          : "STUDENT ANSWER: See attached handwritten working photo.",
       ].join("\n"),
+      image: answerImage,
       schema: GradeSchema,
       jsonFormatGuide: `Return JSON matching: {"score": integer 0..${total}, "part_scores": ["(a) 2/2", ...], "points_earned": ["..."], "points_missed": ["..."], "feedback": "concise examiner feedback"}`,
       temperature: 0.1,
@@ -78,6 +92,16 @@ export async function POST(req: Request) {
         model: ai.model,
       };
       return NextResponse.json(result);
+    }
+
+    if (!answer && answerImage) {
+      return NextResponse.json(
+        {
+          error:
+            "Gemini Vision is temporarily busy and could not read your handwritten photo. Please try submitting again in a few seconds.",
+        },
+        { status: 503 }
+      );
     }
 
     const offline = markSubjectiveOffline(body.language || "English", body.question, answer);

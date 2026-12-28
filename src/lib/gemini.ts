@@ -3,9 +3,15 @@ import type { z } from "zod";
 
 export type AiProviderKind = "gemini-direct" | "vercel-ai-gateway" | "offline";
 
+export interface GeminiImageInput {
+  mimeType: string;
+  data: string; // raw base64 without data: prefix
+}
+
 export interface GeminiChatMessage {
   role: "user" | "assistant";
   text: string;
+  image?: GeminiImageInput;
 }
 
 export interface AiStatusInfo {
@@ -138,10 +144,19 @@ export async function geminiGenerateText(params: {
   const directKey = getDirectKey();
   if (directKey) {
     const tokenBudget = Math.max(maxOutputTokens, 1600);
-    const contents = turns.map((m) => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.text }],
-    }));
+    const contents = turns.map((m) => {
+      const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [];
+      if (m.image?.data && m.image?.mimeType) {
+        parts.push({ inlineData: { mimeType: m.image.mimeType, data: m.image.data } });
+      }
+      if (m.text) {
+        parts.push({ text: m.text });
+      }
+      return {
+        role: m.role === "assistant" ? "model" : "user",
+        parts,
+      };
+    });
     for (const model of getDirectModels()) {
       for (const ep of getDirectEndpoints(model, directKey)) {
         try {
@@ -181,7 +196,20 @@ export async function geminiGenerateText(params: {
       const result = await generateText({
         model,
         instructions,
-        messages: turns.map((m) => ({ role: m.role, content: m.text })),
+        messages: turns.map((m) =>
+          m.role === "user" && m.image
+            ? {
+                role: "user" as const,
+                content: [
+                  {
+                    type: "image" as const,
+                    image: `data:${m.image.mimeType};base64,${m.image.data}`,
+                  },
+                  { type: "text" as const, text: m.text },
+                ],
+              }
+            : { role: m.role, content: m.text }
+        ),
         temperature,
         maxOutputTokens,
       });
@@ -203,14 +231,21 @@ export async function geminiGenerateText(params: {
 export async function geminiGenerateObject<T extends z.ZodType>(params: {
   instructions: string;
   prompt: string;
+  image?: GeminiImageInput;
   schema: T;
   jsonFormatGuide: string;
   temperature?: number;
 }): Promise<{ object: z.infer<T>; provider: AiProviderKind; model: string } | null> {
-  const { instructions, prompt, schema, jsonFormatGuide, temperature = 0.2 } = params;
+  const { instructions, prompt, image, schema, jsonFormatGuide, temperature = 0.2 } = params;
 
   const directKey = getDirectKey();
   if (directKey) {
+    const userParts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [];
+    if (image?.data && image?.mimeType) {
+      userParts.push({ inlineData: { mimeType: image.mimeType, data: image.data } });
+    }
+    userParts.push({ text: prompt });
+
     for (const model of getDirectModels()) {
       for (const ep of getDirectEndpoints(model, directKey)) {
         try {
@@ -219,7 +254,7 @@ export async function geminiGenerateObject<T extends z.ZodType>(params: {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: `${instructions}\n\n${jsonFormatGuide}` }] },
-              contents: [{ role: "user", parts: [{ text: prompt }] }],
+              contents: [{ role: "user", parts: userParts }],
               generationConfig: {
                 responseMimeType: "application/json",
                 temperature,
@@ -255,13 +290,29 @@ export async function geminiGenerateObject<T extends z.ZodType>(params: {
   if (hasGatewayAuth()) {
     const model = (process.env.AI_GATEWAY_MODEL || DEFAULT_GATEWAY_MODEL).trim();
     try {
-      const result = await generateText({
-        model,
-        instructions,
-        prompt,
-        output: Output.object({ schema }),
-        temperature,
-      });
+      const result = image
+        ? await generateText({
+            model,
+            instructions,
+            messages: [
+              {
+                role: "user",
+                content: [
+                  { type: "image", image: `data:${image.mimeType};base64,${image.data}` },
+                  { type: "text", text: prompt },
+                ],
+              },
+            ],
+            output: Output.object({ schema }),
+            temperature,
+          })
+        : await generateText({
+            model,
+            instructions,
+            prompt,
+            output: Output.object({ schema }),
+            temperature,
+          });
       if (result.output) {
         return { object: result.output as z.infer<T>, provider: "vercel-ai-gateway", model };
       }

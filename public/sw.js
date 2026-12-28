@@ -1,5 +1,5 @@
-const CACHE_NAME = "joma-spm-pwa-v1";
-const PRECACHE_URLS = ["/", "/manifest.json", "/icon.svg", "/data/manifest.json"];
+const CACHE_NAME = "joma-spm-pwa-v2";
+const PRECACHE_URLS = ["/", "/manifest.json", "/icon.svg", "/icon-192.png", "/icon-512.png", "/data/manifest.json"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

@@ -2,18 +2,24 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  Camera,
   Check,
   Copy,
   Loader2,
   MessageSquare,
+  Mic,
+  MicOff,
   PanelRightClose,
   Pin,
   RotateCcw,
   Send,
   Sparkles,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { shortChapter } from "@/lib/data";
+import { compressImageFile, type CompressedImage } from "@/lib/image";
 
 export interface PinnedQuestionContext {
   label: string;
@@ -36,6 +42,7 @@ interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
+  imageUrl?: string;
   model?: string;
   mode?: string;
 }
@@ -52,6 +59,28 @@ interface GeminiChatSidebarProps {
   focusTrigger: number;
 }
 
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  start: () => void;
+  stop: () => void;
+  onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+}
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+function getSpeechCtor(): SpeechRecognitionCtor | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
+}
+
 export function GeminiChatSidebar({
   desktopOpen,
   mobileOpen,
@@ -65,15 +94,37 @@ export function GeminiChatSidebar({
 }: GeminiChatSidebarProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
+  const [attachedImg, setAttachedImg] = useState<CompressedImage | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [includeContext, setIncludeContext] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const [speechSupported, setSpeechSupported] = useState(false);
+
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const msgSeqRef = useRef<number>(0);
 
   const isBm = context.language.toLowerCase().startsWith("bahasa");
   const effectiveQuestion = pinnedQuestion ?? context.activeQuestion ?? null;
+
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) setSpeechSupported(Boolean(getSpeechCtor()));
+    });
+    return () => {
+      active = false;
+      recognitionRef.current?.stop();
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -115,19 +166,90 @@ export function GeminiChatSidebar({
           "Memory trick for key formulas",
         ];
 
+  async function handleImagePick(blob: Blob | null | undefined) {
+    if (!blob) return;
+    setPhotoError(null);
+    try {
+      const compressed = await compressImageFile(blob);
+      setAttachedImg(compressed);
+      inputRef.current?.focus();
+    } catch {
+      setPhotoError("Could not process photo. Try a JPG or PNG image.");
+    }
+  }
+
+  function toggleVoiceInput() {
+    const Ctor = getSpeechCtor();
+    if (!Ctor) return;
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+    try {
+      const rec = new Ctor();
+      rec.lang = isBm ? "ms-MY" : "en-MY";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onresult = (ev) => {
+        const transcript = ev.results?.[0]?.[0]?.transcript?.trim();
+        if (transcript) {
+          setDraft((prev) => (prev ? `${prev} ${transcript}` : transcript));
+        }
+      };
+      rec.onerror = () => setListening(false);
+      rec.onend = () => setListening(false);
+      recognitionRef.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      setListening(false);
+    }
+  }
+
+  function toggleSpeak(id: string, text: string) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const synth = window.speechSynthesis;
+    if (speakingId === id) {
+      synth.cancel();
+      setSpeakingId(null);
+      return;
+    }
+    synth.cancel();
+    const utter = new SpeechSynthesisUtterance(text.slice(0, 1200));
+    utter.lang = isBm ? "ms-MY" : "en-GB";
+    utter.rate = 1.02;
+    utter.onend = () => setSpeakingId((cur) => (cur === id ? null : cur));
+    utter.onerror = () => setSpeakingId((cur) => (cur === id ? null : cur));
+    setSpeakingId(id);
+    synth.speak(utter);
+  }
+
   async function sendMessage(overrideText?: string) {
     const text = (overrideText ?? draft).trim();
-    if (!text || sending) return;
+    const imgToSend = overrideText ? null : attachedImg;
+    if ((!text && !imgToSend) || sending) return;
+
+    const displayText =
+      text ||
+      (isBm
+        ? "Semak jalan kerja / selesaikan soalan dalam gambar ini langkah demi langkah."
+        : "Check my working / solve the question in this photo step by step.");
 
     msgSeqRef.current += 1;
     const userMsg: ChatMessage = {
       id: `u_${msgSeqRef.current}`,
       role: "user",
-      text,
+      text: displayText,
+      imageUrl: imgToSend?.dataUrl,
     };
     const nextHistory = [...messages, userMsg];
     setMessages(nextHistory);
-    if (!overrideText) setDraft("");
+    if (!overrideText) {
+      setDraft("");
+      setAttachedImg(null);
+      setPhotoError(null);
+    }
     setSending(true);
 
     try {
@@ -142,11 +264,20 @@ export function GeminiChatSidebar({
           }
         : null;
 
+      // Send image payload on the latest message only to keep request body compact
+      const apiMessages = nextHistory.slice(-12).map((m, idx, arr) => ({
+        role: m.role,
+        text: m.text,
+        ...(idx === arr.length - 1 && imgToSend
+          ? { image: { mimeType: imgToSend.mimeType, data: imgToSend.data } }
+          : {}),
+      }));
+
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: nextHistory.slice(-12).map((m) => ({ role: m.role, text: m.text })),
+          messages: apiMessages,
           context: payloadContext,
         }),
       });
@@ -214,7 +345,7 @@ export function GeminiChatSidebar({
             </div>
             <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-indigo-200">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              <span className="truncate">{aiModelLabel}</span>
+              <span className="truncate">{aiModelLabel} · Vision</span>
             </div>
           </div>
         </div>
@@ -222,7 +353,13 @@ export function GeminiChatSidebar({
           {messages.length > 0 && (
             <button
               type="button"
-              onClick={() => setMessages([])}
+              onClick={() => {
+                setMessages([]);
+                if (typeof window !== "undefined" && "speechSynthesis" in window) {
+                  window.speechSynthesis.cancel();
+                }
+                setSpeakingId(null);
+              }}
               title="Clear chat"
               aria-label="Clear chat"
               className="grid h-8 w-8 place-items-center rounded-lg text-indigo-100 transition hover:bg-white/15 hover:text-white cursor-pointer"
@@ -292,12 +429,12 @@ export function GeminiChatSidebar({
           <div className="space-y-3">
             <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/80 to-white p-3.5 text-xs leading-relaxed text-slate-700">
               <div className="font-bold text-indigo-900">
-                👋 {isBm ? "Ada masalah dengan soalan atau bab ini?" : "Stuck on a question or concept?"}
+                👋 {isBm ? "Ada masalah dengan soalan atau bab ini?" : "Stuck on a question or working?"}
               </div>
               <p className="mt-1 text-slate-600">
                 {isBm
-                  ? "Tanya terus di sini dalam Bahasa Melayu atau English. Saya sudah nampak subjek & soalan di skrin anda!"
-                  : "Ask me directly here in English or Bahasa Melayu. I can already see your current subject & question!"}
+                  ? "Taip, cakap 🎤, atau muat naik/tampal foto 📸 jalan kerja tulisan tangan atau soalan buku teks anda!"
+                  : "Type, speak 🎤, or snap/paste a photo 📸 of your handwritten working or textbook question!"}
               </p>
             </div>
 
@@ -334,13 +471,36 @@ export function GeminiChatSidebar({
                     : "rounded-bl-sm border border-slate-200 bg-slate-50 text-slate-800"
                 }`}
               >
+                {m.imageUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={m.imageUrl}
+                    alt="Uploaded student question or handwritten working"
+                    className="mb-2 max-h-44 w-full rounded-xl border border-white/20 object-contain bg-white"
+                  />
+                )}
                 {m.text}
               </div>
               {m.role === "assistant" && (
-                <div className="mt-1 flex items-center gap-2 px-1 text-[10px] font-semibold text-slate-400">
+                <div className="mt-1 flex items-center gap-2.5 px-1 text-[10px] font-semibold text-slate-400">
                   <span>
                     {m.mode === "ai" && m.model ? `✨ ${m.model}` : "⚡ Offline tip"}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => toggleSpeak(m.id, m.text)}
+                    className="inline-flex items-center gap-0.5 text-slate-400 transition hover:text-indigo-600 cursor-pointer"
+                  >
+                    {speakingId === m.id ? (
+                      <>
+                        <VolumeX className="h-3 w-3 text-rose-600" /> Stop
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="h-3 w-3" /> Read
+                      </>
+                    )}
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleCopy(m.id, m.text)}
@@ -399,12 +559,101 @@ export function GeminiChatSidebar({
         }}
         className="border-t border-slate-200 bg-white p-3"
       >
-        <div className="flex items-end gap-2">
+        {/* Attached Photo Preview */}
+        {attachedImg && (
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-2">
+            <div className="flex min-w-0 items-center gap-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={attachedImg.dataUrl}
+                alt="Attached preview"
+                className="h-11 w-11 flex-none rounded-lg border border-indigo-200 bg-white object-cover"
+              />
+              <div className="min-w-0">
+                <div className="truncate text-[11px] font-extrabold text-indigo-900">
+                  📸 Photo ready for Gemini Vision
+                </div>
+                <div className="text-[10px] font-medium text-indigo-700">
+                  Ask a question or press Send to solve/check
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAttachedImg(null)}
+              aria-label="Remove attached photo"
+              className="grid h-6 w-6 flex-none place-items-center rounded-lg text-slate-500 hover:bg-white hover:text-rose-600 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+        {photoError && (
+          <div className="mb-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700">
+            {photoError}
+          </div>
+        )}
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            void handleImagePick(f);
+          }}
+        />
+
+        <div className="flex items-end gap-1.5">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={sending}
+            title="Snap or upload a photo of handwritten working / question"
+            aria-label="Upload photo for Gemini Vision"
+            className="grid h-10 w-10 flex-none place-items-center rounded-xl border border-slate-300 bg-slate-50 text-slate-600 transition hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50 cursor-pointer"
+          >
+            <Camera className="h-4 w-4" />
+          </button>
+
+          {speechSupported && (
+            <button
+              type="button"
+              onClick={toggleVoiceInput}
+              disabled={sending}
+              title={listening ? "Stop voice input" : "Speak your question"}
+              aria-label={listening ? "Stop voice input" : "Speak your question"}
+              className={`grid h-10 w-10 flex-none place-items-center rounded-xl border transition cursor-pointer ${
+                listening
+                  ? "animate-pulse border-rose-500 bg-rose-50 text-rose-600"
+                  : "border-slate-300 bg-slate-50 text-slate-600 hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700"
+              }`}
+            >
+              {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
+          )}
+
           <textarea
             ref={inputRef}
             rows={2}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            onPaste={(e) => {
+              const items = e.clipboardData?.items;
+              if (!items) return;
+              for (const item of Array.from(items)) {
+                if (item.type.startsWith("image/")) {
+                  const blob = item.getAsFile();
+                  if (blob) {
+                    e.preventDefault();
+                    void handleImagePick(blob);
+                    break;
+                  }
+                }
+              }
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
@@ -412,17 +661,22 @@ export function GeminiChatSidebar({
               }
             }}
             placeholder={
-              isBm
-                ? "Tanya apa-apa soalan SPM… (Enter untuk hantar)"
-                : "Ask any SPM doubt… (Enter to send)"
+              listening
+                ? isBm
+                  ? "Sedang mendengar…"
+                  : "Listening…"
+                : isBm
+                  ? "Taip, cakap, atau tampal gambar…"
+                  : "Ask, speak, or paste a photo…"
             }
-            className="max-h-28 min-h-[44px] flex-1 resize-none rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            className="max-h-28 min-h-[42px] flex-1 resize-none rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
           />
+
           <button
             type="submit"
-            disabled={sending || !draft.trim()}
+            disabled={sending || (!draft.trim() && !attachedImg)}
             aria-label="Send message to Gemini AI"
-            className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/25 transition hover:from-indigo-700 hover:to-violet-700 disabled:opacity-45 cursor-pointer"
+            className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/25 transition hover:from-indigo-700 hover:to-violet-700 disabled:opacity-45 cursor-pointer"
           >
             {sending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -432,7 +686,7 @@ export function GeminiChatSidebar({
           </button>
         </div>
         <div className="mt-1.5 text-center text-[10px] font-medium text-slate-400">
-          KPM KSSM aligned · Powered by Google Gemini
+          KPM KSSM · Snap photo 📸, speak 🎤, or type
         </div>
       </form>
     </div>

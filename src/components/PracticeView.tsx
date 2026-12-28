@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   BookOpen,
+  Camera,
   ChevronDown,
   ChevronUp,
   Home,
@@ -11,7 +12,9 @@ import {
   RotateCcw,
   Send,
   Sparkles,
+  X,
 } from "lucide-react";
+import { compressImageFile, type CompressedImage } from "@/lib/image";
 import type { PinnedQuestionContext } from "./GeminiChatSidebar";
 import {
   EXAMINER_TIPS,
@@ -96,11 +99,12 @@ interface PracticeViewProps {
   elapsedDone: number | null;
   markResult: MarkResult | null;
   submittedAnswer: string;
+  submittedImage?: string | null;
   grading: boolean;
   onSelectSubjectTile: (slug: string) => void;
   onQuickStart: (slug: string, form: string, chapter: string) => void;
   onAnswerMcq: (qIndex: number, letter: Letter) => void;
-  onSubmitSubjective: (answerText: string) => void;
+  onSubmitSubjective: (answerText: string, answerImage?: CompressedImage | null) => void;
   onLoadAnother: () => void;
   onGenerateFreshAi: () => void;
   generatingAi: boolean;
@@ -122,6 +126,7 @@ export function PracticeView({
   elapsedDone,
   markResult,
   submittedAnswer,
+  submittedImage,
   grading,
   onSelectSubjectTile,
   onQuickStart,
@@ -142,6 +147,9 @@ export function PracticeView({
     EXAMINER_TIPS.length;
   const [cheatOpen, setCheatOpen] = useState(false);
   const [draftAnswer, setDraftAnswer] = useState("");
+  const [draftPhoto, setDraftPhoto] = useState<CompressedImage | null>(null);
+  const [photoErr, setPhotoErr] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [schemeOpen, setSchemeOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [tutorThreads, setTutorThreads] = useState<Record<number, TutorThreadState>>({});
@@ -935,36 +943,114 @@ export function PracticeView({
               <div className="text-xs font-bold tracking-wide text-slate-500 uppercase">
                 Your submitted answer
               </div>
-              <div className="mt-1.5 whitespace-pre-wrap rounded-xl border border-slate-200 border-l-4 border-l-indigo-500 bg-slate-50 p-4 text-sm leading-relaxed text-slate-800">
-                {submittedAnswer}
+              <div className="mt-1.5 space-y-2.5 rounded-xl border border-slate-200 border-l-4 border-l-indigo-500 bg-slate-50 p-4 text-sm leading-relaxed text-slate-800">
+                {submittedImage && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={submittedImage}
+                    alt="Your handwritten working"
+                    className="max-h-64 rounded-xl border border-slate-200 bg-white object-contain"
+                  />
+                )}
+                {submittedAnswer && <div className="whitespace-pre-wrap">{submittedAnswer}</div>}
               </div>
             </div>
           ) : (
             <div className="mt-4">
-              <label className="mb-1.5 block text-sm font-bold text-slate-900">
-                ✍️ Your answer
-              </label>
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <label className="text-sm font-bold text-slate-900">
+                  ✍️ Your answer (type or snap handwritten paper)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 transition hover:border-indigo-400 hover:bg-indigo-100 cursor-pointer"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  {draftPhoto ? "Change Handwritten Photo" : "📸 Upload Handwritten Photo"}
+                </button>
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!f) return;
+                    setPhotoErr(null);
+                    try {
+                      setDraftPhoto(await compressImageFile(f));
+                    } catch {
+                      setPhotoErr("Could not read photo. Please upload a JPG or PNG image.");
+                    }
+                  }}
+                />
+              </div>
+
+              {draftPhoto && (
+                <div className="mb-2.5 flex items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-2.5">
+                  <div className="flex items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={draftPhoto.dataUrl}
+                      alt="Handwritten answer preview"
+                      className="h-16 w-16 rounded-lg border border-indigo-200 bg-white object-cover"
+                    />
+                    <div>
+                      <div className="text-xs font-extrabold text-indigo-900">
+                        📸 Handwritten working attached
+                      </div>
+                      <div className="text-[11px] text-indigo-700">
+                        Gemini Vision will read your steps, equations &amp; diagrams to mark against the KSSM scheme.
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDraftPhoto(null)}
+                    aria-label="Remove handwritten photo"
+                    className="grid h-7 w-7 place-items-center rounded-lg text-slate-500 hover:bg-white hover:text-rose-600 cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+
+              {photoErr && (
+                <div className="mb-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700">
+                  {photoErr}
+                </div>
+              )}
+
               <textarea
-                rows={9}
+                rows={7}
                 maxLength={10000}
                 value={draftAnswer}
                 onChange={(e) => setDraftAnswer(e.target.value)}
-                placeholder={"Write your answer here, labelled by part:\n(a) ...\n(b) ..."}
+                placeholder={"Write your answer here, labelled by part:\n(a) ...\n(b) ...\n(Or upload a photo of your handwritten working above!)"}
                 className="w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
               />
               <div className="mt-1.5 flex items-center justify-between text-xs text-slate-500">
                 <span>
-                  {words} word{words === 1 ? "" : "s"} · Tip: match your points to the marks
+                  {words} word{words === 1 ? "" : "s"}
+                  {draftPhoto ? " + 1 handwritten photo" : ""} · Tip: match your points to the marks
                 </span>
               </div>
               <button
                 type="button"
-                disabled={grading || !draftAnswer.trim()}
-                onClick={() => onSubmitSubjective(draftAnswer.trim())}
+                disabled={grading || (!draftAnswer.trim() && !draftPhoto)}
+                onClick={() => onSubmitSubjective(draftAnswer.trim(), draftPhoto)}
                 className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 px-4 py-3 text-sm font-bold text-white shadow-md shadow-indigo-500/20 transition hover:brightness-105 disabled:opacity-50 cursor-pointer"
               >
                 {grading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                {grading ? "Marking against SPM scheme..." : "Submit for marking"}
+                {grading
+                  ? draftPhoto
+                    ? "Gemini Vision is reading & marking your handwriting..."
+                    : "Marking against SPM scheme..."
+                  : draftPhoto
+                    ? "Submit Handwritten Photo for Gemini Marking"
+                    : "Submit for marking"}
               </button>
             </div>
           )}

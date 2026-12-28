@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   BarChart3,
   BookOpen,
+  Calendar,
   Cloud,
   HardDrive,
   MessageSquare,
@@ -12,6 +13,7 @@ import {
   Target,
   Timer,
 } from "lucide-react";
+import type { CompressedImage } from "@/lib/image";
 import {
   buildPageTokenMap,
   fetchSubjectNotes,
@@ -51,6 +53,7 @@ import { MistakesView } from "./MistakesView";
 import { MockExamView } from "./MockExamView";
 import { NotesView } from "./NotesView";
 import { type ActiveQuizSession, PracticeView } from "./PracticeView";
+import { StudyPlanModal } from "./StudyPlanModal";
 
 interface JomAAppProps {
   manifest: Manifest;
@@ -86,6 +89,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const [elapsedDone, setElapsedDone] = useState<number | null>(null);
   const [markResult, setMarkResult] = useState<MarkResult | null>(null);
   const [submittedAnswer, setSubmittedAnswer] = useState<string>("");
+  const [submittedImage, setSubmittedImage] = useState<string | null>(null);
   const [grading, setGrading] = useState<boolean>(false);
   const [loadingQuiz, setLoadingQuiz] = useState<boolean>(false);
   const [generatingAi, setGeneratingAi] = useState<boolean>(false);
@@ -105,6 +109,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const [progress, setProgress] = useState<ProgressState>(DEFAULT_PROGRESS);
   const [hydrated, setHydrated] = useState<boolean>(false);
   const [masteryOpen, setMasteryOpen] = useState<boolean>(false);
+  const [studyPlanOpen, setStudyPlanOpen] = useState<boolean>(false);
   const [chatDesktopOpen, setChatDesktopOpen] = useState<boolean>(true);
   const [chatMobileOpen, setChatMobileOpen] = useState<boolean>(false);
   const [pinnedQuestion, setPinnedQuestion] = useState<PinnedQuestionContext | null>(null);
@@ -395,10 +400,15 @@ export function JomAApp({ manifest }: JomAAppProps) {
     });
   }
 
-  async function handleSubmitSubjective(answerText: string) {
+  async function handleSubmitSubjective(
+    answerText: string,
+    answerImage?: CompressedImage | null
+  ) {
     if (!session?.subjective) return;
     setGrading(true);
+    setErrorMsg(null);
     setSubmittedAnswer(answerText);
+    setSubmittedImage(answerImage?.dataUrl ?? null);
     try {
       const res = await fetch("/api/grade", {
         method: "POST",
@@ -409,14 +419,40 @@ export function JomAApp({ manifest }: JomAAppProps) {
           language: session.subject.language,
           question: session.subjective,
           studentAnswer: answerText,
+          answerImage: answerImage
+            ? { mimeType: answerImage.mimeType, data: answerImage.data }
+            : null,
         }),
       });
-      const result: MarkResult = res.ok
-        ? await res.json()
-        : markSubjectiveOffline(session.subject.language, session.subjective, answerText);
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        if (!answerText.trim() && answerImage) {
+          throw new Error(
+            errData.error ||
+              "Gemini Vision could not read your photo just now. Please try again in a few seconds."
+          );
+        }
+        const offline = markSubjectiveOffline(
+          session.subject.language,
+          session.subjective,
+          answerText
+        );
+        setMarkResult(offline);
+        updateProgress((prev) => ({ ...prev, xp: prev.xp + offline.score * 5 }));
+        return;
+      }
+      const result: MarkResult = await res.json();
       setMarkResult(result);
       updateProgress((prev) => ({ ...prev, xp: prev.xp + result.score * 5 }));
-    } catch {
+    } catch (err) {
+      if (!answerText.trim() && answerImage) {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Could not mark handwritten photo right now. Please try again."
+        );
+        return;
+      }
       const offline = markSubjectiveOffline(session.subject.language, session.subjective, answerText);
       setMarkResult(offline);
       updateProgress((prev) => ({ ...prev, xp: prev.xp + offline.score * 5 }));
@@ -488,6 +524,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
       setElapsedDone(null);
       setMarkResult(null);
       setSubmittedAnswer("");
+      setSubmittedImage(null);
       setPinnedQuestion(null);
       setActiveTab("practice");
     } catch (err) {
@@ -675,6 +712,13 @@ export function JomAApp({ manifest }: JomAAppProps) {
                   className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-white transition hover:bg-white/25 cursor-pointer"
                 >
                   <BarChart3 className="h-3 w-3" /> My Progress
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStudyPlanOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-sky-300/40 bg-sky-400/20 px-2.5 py-0.5 text-[10px] font-bold text-sky-100 transition hover:bg-sky-400/30 cursor-pointer"
+                >
+                  <Calendar className="h-3 w-3" /> AI Study Plan
                 </button>
                 <button
                   type="button"
@@ -881,6 +925,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
                   elapsedDone={elapsedDone}
                   markResult={markResult}
                   submittedAnswer={submittedAnswer}
+                  submittedImage={submittedImage}
                   grading={grading}
                   onSelectSubjectTile={(slug) => {
                     handleSubjectChange(slug);
@@ -888,7 +933,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
                   }}
                   onQuickStart={handleQuickStart}
                   onAnswerMcq={handleAnswerMcq}
-                  onSubmitSubjective={(ans) => void handleSubmitSubjective(ans)}
+                  onSubmitSubjective={(ans, img) => void handleSubmitSubjective(ans, img)}
                   onLoadAnother={() => void runGeneration()}
                   onGenerateFreshAi={() => void handleGenerateFreshAi()}
                   generatingAi={generatingAi}
@@ -956,6 +1001,16 @@ export function JomAApp({ manifest }: JomAAppProps) {
           saveProgress(DEFAULT_PROGRESS);
           setSession(null);
         }}
+      />
+
+      <StudyPlanModal
+        open={studyPlanOpen}
+        progress={progress}
+        subjects={subjects}
+        onClose={() => setStudyPlanOpen(false)}
+        onStartDrill={(slug, f, ch) => handleQuickStart(slug, f, ch)}
+        onOpenNotes={handleOpenNotesFor}
+        onOpenMock={() => setActiveTab("mock")}
       />
 
       {/* Sticky Mobile Bottom Navigation Bar */}

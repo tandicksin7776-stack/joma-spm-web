@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { geminiGenerateText, type GeminiChatMessage } from "@/lib/gemini";
+import { sanitizeImageInput } from "@/lib/image";
 import { checkRateLimit } from "@/lib/rateLimit";
 
 export const maxDuration = 45;
@@ -36,20 +37,29 @@ export async function POST(req: Request) {
 
     const body = (await req.json()) as ChatBody;
     const rawMessages = Array.isArray(body.messages) ? body.messages : [];
-    const messages: GeminiChatMessage[] = rawMessages
-      .filter(
-        (m) =>
-          m &&
-          (m.role === "user" || m.role === "assistant") &&
-          typeof m.text === "string" &&
-          m.text.trim().length > 0
-      )
-      .slice(-12)
-      .map((m) => ({ role: m.role, text: m.text.trim().slice(0, 2000) }));
+    const messages: GeminiChatMessage[] = [];
+    for (const raw of rawMessages.slice(-12)) {
+      if (!raw || (raw.role !== "user" && raw.role !== "assistant")) continue;
+      const text = typeof raw.text === "string" ? raw.text.trim().slice(0, 2000) : "";
+      const image = raw.role === "user" ? sanitizeImageInput(raw.image) : undefined;
+      if (!text && !image) continue;
+      messages.push({
+        role: raw.role,
+        text:
+          text ||
+          "Please inspect this uploaded photo carefully and explain or check the working step by step.",
+        image,
+      });
+    }
 
     if (messages.length === 0 || messages[messages.length - 1].role !== "user") {
-      return NextResponse.json({ error: "Please enter a question first." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Please enter a question or attach a photo first." },
+        { status: 400 }
+      );
     }
+
+    const hasPhoto = messages.some((m) => Boolean(m.image));
 
     const ctx = body.context;
     const isBmSubject = String(ctx?.language || "").toLowerCase().startsWith("bahasa");
@@ -95,6 +105,9 @@ export async function POST(req: Request) {
       isMockTab
         ? `5. EXAM INTEGRITY: The student is currently on the Timed Mock Exam tab. Help with formulas, definitions, and concepts, but do NOT directly reveal exam answer letters unless they state they already submitted the paper.`
         : `5. When explaining calculations, show Formula → Substitution → Final Answer with correct SI units.`,
+      hasPhoto
+        ? `6. PHOTO / HANDWRITING VISION: Carefully read every line, equation, label, or diagram in the student's uploaded image. If it shows their handwritten working, praise correct steps first, pinpoint the exact line where any error happens, and show the corrected step clearly. If it is a textbook or past-year question, solve it clearly step by step within the KPM KSSM syllabus.`
+        : "",
       contextBlock.length ? `\n${contextBlock.join("\n")}` : "",
     ]
       .filter(Boolean)
