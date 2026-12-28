@@ -11,19 +11,31 @@ export interface AiStatusInfo {
 
 const DEFAULT_DIRECT_MODEL = "gemini-2.5-flash";
 const DEFAULT_GATEWAY_MODEL = "google/gemini-2.5-flash";
+const VERCEL_REQ_CTX_SYMBOL = Symbol.for("@vercel/request-context");
 
 function getDirectKey(): string {
   return (process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || "").trim();
 }
 
-function hasGatewayAuth(): boolean {
-  return Boolean(
-    (process.env.AI_GATEWAY_API_KEY || "").trim() ||
-      (process.env.VERCEL_OIDC_TOKEN || "").trim()
-  );
+function getRuntimeOidcToken(reqHeaders?: Headers): string {
+  const fromReq = reqHeaders?.get("x-vercel-oidc-token")?.trim();
+  if (fromReq) return fromReq;
+  const ctx = (
+    globalThis as Record<
+      symbol,
+      { get?: () => { headers?: Record<string, string | undefined> } } | undefined
+    >
+  )[VERCEL_REQ_CTX_SYMBOL]?.get?.();
+  const fromCtx = ctx?.headers?.["x-vercel-oidc-token"]?.trim();
+  if (fromCtx) return fromCtx;
+  return (process.env.VERCEL_OIDC_TOKEN || "").trim();
 }
 
-export function getAiStatus(): AiStatusInfo {
+function hasGatewayAuth(reqHeaders?: Headers): boolean {
+  return Boolean((process.env.AI_GATEWAY_API_KEY || "").trim() || getRuntimeOidcToken(reqHeaders));
+}
+
+export function getAiStatus(reqHeaders?: Headers): AiStatusInfo {
   if (getDirectKey()) {
     return {
       configured: true,
@@ -31,7 +43,7 @@ export function getAiStatus(): AiStatusInfo {
       model: (process.env.GEMINI_MODEL || DEFAULT_DIRECT_MODEL).trim(),
     };
   }
-  if (hasGatewayAuth()) {
+  if (hasGatewayAuth(reqHeaders)) {
     return {
       configured: true,
       provider: "vercel-ai-gateway",
