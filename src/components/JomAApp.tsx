@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BarChart3,
   BookOpen,
@@ -12,6 +12,7 @@ import {
   Sparkles,
   Target,
   Timer,
+  Trophy,
 } from "lucide-react";
 import type { CompressedImage } from "@/lib/image";
 import {
@@ -27,11 +28,17 @@ import { extractPdfPages } from "@/lib/pdf";
 import {
   DEFAULT_PROGRESS,
   chapterStatKey,
-  hydrateFromCloudIfNewer,
   loadProgress,
   saveProgress,
+  syncUserOnSignIn,
 } from "@/lib/storage";
-import { isCloudEnabled } from "@/lib/supabase";
+import {
+  fetchMyProfile,
+  getCurrentAuthUser,
+  isCloudEnabled,
+  type AuthUserInfo,
+  type StudentProfile,
+} from "@/lib/supabase";
 import type {
   ChapterNote,
   Difficulty,
@@ -47,6 +54,7 @@ import type {
   SubjectMeta,
 } from "@/lib/types";
 import { BuilderSidebar } from "./BuilderSidebar";
+import { CommunityModal } from "./CommunityModal";
 import { GeminiChatSidebar, type PinnedQuestionContext } from "./GeminiChatSidebar";
 import { MasteryModal } from "./MasteryModal";
 import { MistakesView } from "./MistakesView";
@@ -110,11 +118,22 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const [hydrated, setHydrated] = useState<boolean>(false);
   const [masteryOpen, setMasteryOpen] = useState<boolean>(false);
   const [studyPlanOpen, setStudyPlanOpen] = useState<boolean>(false);
+  const [communityModal, setCommunityModal] = useState<{
+    open: boolean;
+    tab: "leaderboard" | "account";
+  }>({ open: false, tab: "leaderboard" });
+  const [authUser, setAuthUser] = useState<AuthUserInfo | null>(null);
+  const [myProfile, setMyProfile] = useState<StudentProfile | null>(null);
+  const authRef = useRef<{ id: string; profile: StudentProfile | null } | null>(null);
   const [chatDesktopOpen, setChatDesktopOpen] = useState<boolean>(true);
   const [chatMobileOpen, setChatMobileOpen] = useState<boolean>(false);
   const [pinnedQuestion, setPinnedQuestion] = useState<PinnedQuestionContext | null>(null);
   const [chatFocusTrigger, setChatFocusTrigger] = useState<number>(0);
-  const cloudSync = isCloudEnabled();
+  const cloudEnabled = isCloudEnabled();
+
+  useEffect(() => {
+    authRef.current = authUser ? { id: authUser.id, profile: myProfile } : null;
+  }, [authUser, myProfile]);
 
   useEffect(() => {
     let active = true;
@@ -123,8 +142,32 @@ export function JomAApp({ manifest }: JomAAppProps) {
       if (!active) return;
       setProgress(local);
       setHydrated(true);
-      const remote = await hydrateFromCloudIfNewer(local);
-      if (active && remote) setProgress(remote);
+
+      // Hydrate Supabase session & cloud progress if signed in
+      if (isCloudEnabled()) {
+        const user = await getCurrentAuthUser();
+        if (active && user) {
+          const prof = await fetchMyProfile(user.id);
+          const merged = await syncUserOnSignIn(
+            user.id,
+            local,
+            prof
+              ? {
+                  display_name: prof.display_name,
+                  township: prof.township,
+                  school_name: prof.school_name,
+                }
+              : null
+          );
+          if (active) {
+            setAuthUser(user);
+            setMyProfile(prof);
+            setProgress(merged);
+            authRef.current = { id: user.id, profile: prof };
+          }
+        }
+      }
+
       try {
         const res = await fetch("/api/ai-status");
         if (res.ok && active) {
@@ -142,7 +185,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const updateProgress = useCallback((updater: (prev: ProgressState) => ProgressState) => {
     setProgress((prev) => {
       const next = updater(prev);
-      saveProgress(next);
+      saveProgress(next, authRef.current);
       return next;
     });
   }, []);
@@ -690,10 +733,36 @@ export function JomAApp({ manifest }: JomAAppProps) {
                 <span className="text-[11px] font-bold tracking-widest text-indigo-200 uppercase">
                   SPM KSSM · Form 4–5 (Math &amp; Science F1–5)
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-bold text-indigo-100">
-                  {cloudSync ? <Cloud className="h-3 w-3" /> : <HardDrive className="h-3 w-3" />}
-                  {cloudSync ? "Cloud Synced" : "Saved On Device"}
-                </span>
+                {cloudEnabled ? (
+                  <button
+                    type="button"
+                    onClick={() => setCommunityModal({ open: true, tab: "account" })}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer ${
+                      authUser
+                        ? "border-emerald-300/40 bg-emerald-400/20 text-emerald-100 hover:bg-emerald-400/30"
+                        : "border-white/25 bg-white/12 text-indigo-100 hover:bg-white/25"
+                    }`}
+                  >
+                    <Cloud className="h-3 w-3" />
+                    {authUser
+                      ? `Synced · ${myProfile?.display_name || "Account"}`
+                      : "Sign In · Cloud Sync"}
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-bold text-indigo-100">
+                    <HardDrive className="h-3 w-3" />
+                    Saved On Device
+                  </span>
+                )}
+                {cloudEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => setCommunityModal({ open: true, tab: "leaderboard" })}
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-100 transition hover:bg-amber-400/30 cursor-pointer"
+                  >
+                    <Trophy className="h-3 w-3" /> Leaderboard
+                  </button>
+                )}
                 {aiStatus && (
                   <span
                     className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
@@ -1011,6 +1080,24 @@ export function JomAApp({ manifest }: JomAAppProps) {
         onStartDrill={(slug, f, ch) => handleQuickStart(slug, f, ch)}
         onOpenNotes={handleOpenNotesFor}
         onOpenMock={() => setActiveTab("mock")}
+      />
+
+      <CommunityModal
+        open={communityModal.open}
+        initialTab={communityModal.tab}
+        authUser={authUser}
+        myProfile={myProfile}
+        progress={progress}
+        onClose={() => setCommunityModal((prev) => ({ ...prev, open: false }))}
+        onAuthChange={(user, profile, merged) => {
+          setAuthUser(user);
+          setMyProfile(profile);
+          authRef.current = user ? { id: user.id, profile } : null;
+          if (merged) {
+            setProgress(merged);
+            saveProgress(merged, user ? { id: user.id, profile } : null);
+          }
+        }}
       />
 
       {/* Sticky Mobile Bottom Navigation Bar */}
