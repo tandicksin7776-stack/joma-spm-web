@@ -6,6 +6,7 @@ import {
   BookOpen,
   Calendar,
   Cloud,
+  FlaskConical,
   HardDrive,
   MessageSquare,
   Pin,
@@ -14,6 +15,7 @@ import {
   Timer,
   Trophy,
 } from "lucide-react";
+import { PAPER3_LABS, type Paper3Lab } from "@/data/paper3Labs";
 import type { CompressedImage } from "@/lib/image";
 import {
   buildPageTokenMap,
@@ -60,6 +62,7 @@ import { MasteryModal } from "./MasteryModal";
 import { MistakesView } from "./MistakesView";
 import { MockExamView } from "./MockExamView";
 import { NotesView } from "./NotesView";
+import { Paper3LabView } from "./Paper3LabView";
 import { type ActiveQuizSession, PracticeView } from "./PracticeView";
 import { StudyPlanModal } from "./StudyPlanModal";
 
@@ -129,6 +132,8 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const [chatMobileOpen, setChatMobileOpen] = useState<boolean>(false);
   const [pinnedQuestion, setPinnedQuestion] = useState<PinnedQuestionContext | null>(null);
   const [chatFocusTrigger, setChatFocusTrigger] = useState<number>(0);
+  const [activeLab, setActiveLab] = useState<Paper3Lab>(PAPER3_LABS[0]);
+  const [revisedLabs, setRevisedLabs] = useState<Record<string, boolean>>({});
   const cloudEnabled = isCloudEnabled();
 
   useEffect(() => {
@@ -142,6 +147,12 @@ export function JomAApp({ manifest }: JomAAppProps) {
       if (!active) return;
       setProgress(local);
       setHydrated(true);
+      try {
+        const rawLabs = window.localStorage.getItem("joma_spm_paper3_revised_v1");
+        if (rawLabs) setRevisedLabs(JSON.parse(rawLabs) as Record<string, boolean>);
+      } catch {
+        // Ignore storage errors
+      }
 
       // Hydrate Supabase session & cloud progress if signed in
       if (isCloudEnabled()) {
@@ -661,10 +672,27 @@ export function JomAApp({ manifest }: JomAAppProps) {
       ? `${Math.round((progress.correct / progress.answered) * 100)}%`
       : "—";
 
+  function handleToggleLabRevised(labId: string) {
+    setRevisedLabs((prev) => {
+      const wasDone = Boolean(prev[labId]);
+      const next = { ...prev, [labId]: !wasDone };
+      try {
+        window.localStorage.setItem("joma_spm_paper3_revised_v1", JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      if (!wasDone) {
+        updateProgress((p) => ({ ...p, xp: p.xp + 15 }));
+      }
+      return next;
+    });
+  }
+
   const navItems: Array<{ id: NavTab; label: string; shortLabel: string; icon: React.ReactNode; badge?: number }> = [
     { id: "practice", label: "Practice Quiz", shortLabel: "Practice", icon: <Target className="h-4 w-4" /> },
-    { id: "mock", label: "Timed Mock Exam", shortLabel: "Mock Exam", icon: <Timer className="h-4 w-4" /> },
+    { id: "mock", label: "Timed Mock Exam", shortLabel: "Mock", icon: <Timer className="h-4 w-4" /> },
     { id: "notes", label: "Notes & Formulas", shortLabel: "Notes", icon: <BookOpen className="h-4 w-4" /> },
+    { id: "labs", label: "Paper 3 Labs", shortLabel: "Labs", icon: <FlaskConical className="h-4 w-4" /> },
     {
       id: "mistakes",
       label: progress.mistakes.length ? `Review Mistakes (${progress.mistakes.length})` : "Review Mistakes",
@@ -684,8 +712,16 @@ export function JomAApp({ manifest }: JomAAppProps) {
     setChatFocusTrigger((n) => n + 1);
   }
 
-  // Derive live active question context automatically for the side Gemini Chatbot
+  // Derive live active question / lab context automatically for the side Gemini Chatbot
   const autoActiveQuestion: PinnedQuestionContext | null = (() => {
+    if (activeTab === "labs") {
+      return {
+        label: `${activeLab.paperCode} Lab`,
+        kind: "subjective",
+        question: `${activeLab.title} — Aim: ${activeLab.aim} | MV: ${activeLab.variables.mv} | RV: ${activeLab.variables.rv} | CV: ${activeLab.variables.cv}`,
+        isAnswered: false,
+      };
+    }
     if (activeTab !== "practice" || !session) return null;
     if (session.kind === "subjective" && session.subjective) {
       return {
@@ -823,6 +859,13 @@ export function JomAApp({ manifest }: JomAAppProps) {
                 <span className="rounded-full border border-white/20 bg-white/12 px-2.5 py-0.5 text-xs font-semibold text-slate-50">
                   📐 {manifest.totals.formulas.toLocaleString()} Formulas
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("labs")}
+                  className="rounded-full border border-teal-300/40 bg-teal-400/20 px-2.5 py-0.5 text-xs font-semibold text-teal-50 transition hover:bg-teal-400/30 cursor-pointer"
+                >
+                  🧪 {PAPER3_LABS.length} Paper 3 Lab Videos
+                </button>
               </div>
             </div>
           </div>
@@ -860,7 +903,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
       {/* Desktop Top Navigation Bar */}
       <nav
         aria-label="Main Navigation"
-        className="mt-3.5 hidden grid-cols-4 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs md:grid"
+        className="mt-3.5 hidden grid-cols-5 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs md:grid"
       >
         {navItems.map((tab) => {
           const active = activeTab === tab.id;
@@ -869,14 +912,14 @@ export function JomAApp({ manifest }: JomAAppProps) {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-bold transition lg:text-sm cursor-pointer ${
                 active
                   ? "bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-md shadow-indigo-500/25"
                   : "bg-white text-slate-700 hover:bg-slate-50 hover:text-indigo-700"
               }`}
             >
               {tab.icon}
-              <span>{tab.label}</span>
+              <span className="truncate">{tab.label}</span>
             </button>
           );
         })}
@@ -906,6 +949,17 @@ export function JomAApp({ manifest }: JomAAppProps) {
             examHistory={progress.examHistory}
             onExamComplete={handleExamComplete}
             onOpenNotesFor={handleOpenNotesFor}
+          />
+        ) : activeTab === "labs" ? (
+          <Paper3LabView
+            activeLab={activeLab}
+            revisedIds={revisedLabs}
+            onSelectLab={(lab) => {
+              setActiveLab(lab);
+              setPinnedQuestion(null);
+            }}
+            onToggleRevised={handleToggleLabRevised}
+            onAskChatbot={handleAskAboutQuestion}
           />
         ) : activeTab === "mistakes" ? (
           <MistakesView
@@ -1042,10 +1096,18 @@ export function JomAApp({ manifest }: JomAAppProps) {
         onSetMobileOpen={setChatMobileOpen}
         context={{
           tab: activeTab,
-          subject: session?.subject.name ?? subject.name,
-          form: session?.form ?? form,
-          chapter: session?.chapter ?? chapter,
-          language: session?.subject.language ?? subject.language,
+          subject:
+            activeTab === "labs"
+              ? activeLab.subjectName
+              : (session?.subject.name ?? subject.name),
+          form: activeTab === "labs" ? activeLab.form : (session?.form ?? form),
+          chapter: activeTab === "labs" ? activeLab.chapter : (session?.chapter ?? chapter),
+          language:
+            activeTab === "labs"
+              ? activeLab.languageTag.startsWith("BM")
+                ? "Bahasa Melayu"
+                : "English"
+              : (session?.subject.language ?? subject.language),
           activeQuestion: autoActiveQuestion,
         }}
         pinnedQuestion={pinnedQuestion}
@@ -1103,7 +1165,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
       {/* Sticky Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile Navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-slate-200 bg-white/95 px-2 py-1.5 shadow-lg backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/95 px-1.5 py-1.5 shadow-lg backdrop-blur md:hidden"
       >
         {navItems.map((tab) => {
           const active = activeTab === tab.id;
