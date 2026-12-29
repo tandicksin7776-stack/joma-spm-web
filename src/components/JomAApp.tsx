@@ -9,12 +9,14 @@ import {
   FlaskConical,
   HardDrive,
   MessageSquare,
+  Mic,
   Pin,
   Sparkles,
   Target,
   Timer,
   Trophy,
 } from "lucide-react";
+import { ORAL_PROMPTS, type OralPromptSet } from "@/data/oralPrompts";
 import { PAPER3_LABS, type Paper3Lab } from "@/data/paper3Labs";
 import type { CompressedImage } from "@/lib/image";
 import {
@@ -62,6 +64,7 @@ import { MasteryModal } from "./MasteryModal";
 import { MistakesView } from "./MistakesView";
 import { MockExamView } from "./MockExamView";
 import { NotesView } from "./NotesView";
+import { OralTestView } from "./OralTestView";
 import { Paper3LabView } from "./Paper3LabView";
 import { type ActiveQuizSession, PracticeView } from "./PracticeView";
 import { StudyPlanModal } from "./StudyPlanModal";
@@ -134,6 +137,8 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const [chatFocusTrigger, setChatFocusTrigger] = useState<number>(0);
   const [activeLab, setActiveLab] = useState<Paper3Lab>(PAPER3_LABS[0]);
   const [revisedLabs, setRevisedLabs] = useState<Record<string, boolean>>({});
+  const [activeOral, setActiveOral] = useState<OralPromptSet>(ORAL_PROMPTS[0]);
+  const [completedOrals, setCompletedOrals] = useState<Record<string, boolean>>({});
   const cloudEnabled = isCloudEnabled();
 
   useEffect(() => {
@@ -150,6 +155,8 @@ export function JomAApp({ manifest }: JomAAppProps) {
       try {
         const rawLabs = window.localStorage.getItem("joma_spm_paper3_revised_v1");
         if (rawLabs) setRevisedLabs(JSON.parse(rawLabs) as Record<string, boolean>);
+        const rawOrals = window.localStorage.getItem("joma_spm_oral_done_v1");
+        if (rawOrals) setCompletedOrals(JSON.parse(rawOrals) as Record<string, boolean>);
       } catch {
         // Ignore storage errors
       }
@@ -688,14 +695,28 @@ export function JomAApp({ manifest }: JomAAppProps) {
     });
   }
 
+  function handleCompleteOral(promptId: string) {
+    setCompletedOrals((prev) => {
+      const next = { ...prev, [promptId]: true };
+      try {
+        window.localStorage.setItem("joma_spm_oral_done_v1", JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+    updateProgress((p) => ({ ...p, xp: p.xp + 25 }));
+  }
+
   const navItems: Array<{ id: NavTab; label: string; shortLabel: string; icon: React.ReactNode; badge?: number }> = [
     { id: "practice", label: "Practice Quiz", shortLabel: "Practice", icon: <Target className="h-4 w-4" /> },
-    { id: "mock", label: "Timed Mock Exam", shortLabel: "Mock", icon: <Timer className="h-4 w-4" /> },
-    { id: "notes", label: "Notes & Formulas", shortLabel: "Notes", icon: <BookOpen className="h-4 w-4" /> },
+    { id: "mock", label: "Mock Exam", shortLabel: "Mock", icon: <Timer className="h-4 w-4" /> },
+    { id: "notes", label: "Notes", shortLabel: "Notes", icon: <BookOpen className="h-4 w-4" /> },
     { id: "labs", label: "Paper 3 Labs", shortLabel: "Labs", icon: <FlaskConical className="h-4 w-4" /> },
+    { id: "oral", label: "Oral Test", shortLabel: "Oral", icon: <Mic className="h-4 w-4" /> },
     {
       id: "mistakes",
-      label: progress.mistakes.length ? `Review Mistakes (${progress.mistakes.length})` : "Review Mistakes",
+      label: progress.mistakes.length ? `Mistakes (${progress.mistakes.length})` : "Mistakes",
       shortLabel: "Mistakes",
       icon: <Pin className="h-4 w-4" />,
       badge: progress.mistakes.length || undefined,
@@ -719,6 +740,14 @@ export function JomAApp({ manifest }: JomAAppProps) {
         label: `${activeLab.paperCode} Lab`,
         kind: "subjective",
         question: `${activeLab.title} — Aim: ${activeLab.aim} | MV: ${activeLab.variables.mv} | RV: ${activeLab.variables.rv} | CV: ${activeLab.variables.cv}`,
+        isAnswered: false,
+      };
+    }
+    if (activeTab === "oral") {
+      return {
+        label: `${activeOral.paperCode} Oral`,
+        kind: "subjective",
+        question: `${activeOral.partLabel} — ${activeOral.title}. Prompts: ${activeOral.questions.join(" ")}`,
         isAnswered: false,
       };
     }
@@ -864,7 +893,14 @@ export function JomAApp({ manifest }: JomAAppProps) {
                   onClick={() => setActiveTab("labs")}
                   className="rounded-full border border-teal-300/40 bg-teal-400/20 px-2.5 py-0.5 text-xs font-semibold text-teal-50 transition hover:bg-teal-400/30 cursor-pointer"
                 >
-                  🧪 {PAPER3_LABS.length} Paper 3 Lab Videos
+                  🧪 {PAPER3_LABS.length} Paper 3 Labs
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("oral")}
+                  className="rounded-full border border-rose-300/40 bg-rose-400/20 px-2.5 py-0.5 text-xs font-semibold text-rose-50 transition hover:bg-rose-400/30 cursor-pointer"
+                >
+                  🎤 BM &amp; BI Oral Test
                 </button>
               </div>
             </div>
@@ -903,7 +939,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
       {/* Desktop Top Navigation Bar */}
       <nav
         aria-label="Main Navigation"
-        className="mt-3.5 hidden grid-cols-5 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs md:grid"
+        className="mt-3.5 hidden grid-cols-6 gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs md:grid"
       >
         {navItems.map((tab) => {
           const active = activeTab === tab.id;
@@ -912,7 +948,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-bold transition lg:text-sm cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-bold transition cursor-pointer ${
                 active
                   ? "bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-md shadow-indigo-500/25"
                   : "bg-white text-slate-700 hover:bg-slate-50 hover:text-indigo-700"
@@ -959,6 +995,17 @@ export function JomAApp({ manifest }: JomAAppProps) {
               setPinnedQuestion(null);
             }}
             onToggleRevised={handleToggleLabRevised}
+            onAskChatbot={handleAskAboutQuestion}
+          />
+        ) : activeTab === "oral" ? (
+          <OralTestView
+            activePrompt={activeOral}
+            completedIds={completedOrals}
+            onSelectPrompt={(p) => {
+              setActiveOral(p);
+              setPinnedQuestion(null);
+            }}
+            onCompleteOral={(id) => handleCompleteOral(id)}
             onAskChatbot={handleAskAboutQuestion}
           />
         ) : activeTab === "mistakes" ? (
@@ -1099,15 +1146,31 @@ export function JomAApp({ manifest }: JomAAppProps) {
           subject:
             activeTab === "labs"
               ? activeLab.subjectName
-              : (session?.subject.name ?? subject.name),
-          form: activeTab === "labs" ? activeLab.form : (session?.form ?? form),
-          chapter: activeTab === "labs" ? activeLab.chapter : (session?.chapter ?? chapter),
+              : activeTab === "oral"
+                ? `${activeOral.subjectLabel} (${activeOral.paperCode})`
+                : (session?.subject.name ?? subject.name),
+          form:
+            activeTab === "labs"
+              ? activeLab.form
+              : activeTab === "oral"
+                ? activeOral.partLabel
+                : (session?.form ?? form),
+          chapter:
+            activeTab === "labs"
+              ? activeLab.chapter
+              : activeTab === "oral"
+                ? activeOral.title
+                : (session?.chapter ?? chapter),
           language:
             activeTab === "labs"
               ? activeLab.languageTag.startsWith("BM")
                 ? "Bahasa Melayu"
                 : "English"
-              : (session?.subject.language ?? subject.language),
+              : activeTab === "oral"
+                ? activeOral.subject === "bm"
+                  ? "Bahasa Melayu"
+                  : "English"
+                : (session?.subject.language ?? subject.language),
           activeQuestion: autoActiveQuestion,
         }}
         pinnedQuestion={pinnedQuestion}
@@ -1165,7 +1228,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
       {/* Sticky Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile Navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/95 px-1.5 py-1.5 shadow-lg backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-slate-200 bg-white/95 px-1 py-1.5 shadow-lg backdrop-blur md:hidden"
       >
         {navItems.map((tab) => {
           const active = activeTab === tab.id;
@@ -1174,14 +1237,14 @@ export function JomAApp({ manifest }: JomAAppProps) {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition cursor-pointer ${
                 active ? "bg-indigo-50 text-indigo-700" : "text-slate-500"
               }`}
             >
               {tab.icon}
               <span>{tab.shortLabel}</span>
               {tab.badge ? (
-                <span className="absolute top-0.5 right-3 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white">
+                <span className="absolute top-0.5 right-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white">
                   {tab.badge}
                 </span>
               ) : null}

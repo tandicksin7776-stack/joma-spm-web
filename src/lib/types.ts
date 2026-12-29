@@ -1,6 +1,6 @@
 export type Letter = "A" | "B" | "C" | "D";
 export type Difficulty = "All" | "Easy" | "Medium" | "Hard";
-export type NavTab = "practice" | "mock" | "notes" | "labs" | "mistakes";
+export type NavTab = "practice" | "mock" | "notes" | "labs" | "oral" | "mistakes";
 export type PracticeMode = "mcq" | "subjective";
 
 export interface SubjectMeta {
