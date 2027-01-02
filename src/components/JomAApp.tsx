@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  BarChart3,
   BookOpen,
   Calendar,
   Cloud,
+  Flame,
   FlaskConical,
   MessageSquare,
   Mic,
@@ -14,6 +14,7 @@ import {
   Timer,
   Trophy,
   X,
+  Zap,
 } from "lucide-react";
 import { ORAL_PROMPTS, type OralPromptSet } from "@/data/oralPrompts";
 import { PAPER3_LABS, type Paper3Lab } from "@/data/paper3Labs";
@@ -131,7 +132,6 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const [myProfile, setMyProfile] = useState<StudentProfile | null>(null);
   const authRef = useRef<{ id: string; profile: StudentProfile | null } | null>(null);
 
-  // Collapsed by default so the workspace stays calm and spacious
   const [chatDesktopOpen, setChatDesktopOpen] = useState<boolean>(false);
   const [chatMobileOpen, setChatMobileOpen] = useState<boolean>(false);
   const [pinnedQuestion, setPinnedQuestion] = useState<PinnedQuestionContext | null>(null);
@@ -701,11 +701,6 @@ export function JomAApp({ manifest }: JomAAppProps) {
     updateProgress((p) => ({ ...p, xp: p.xp + 25 }));
   }
 
-  const accuracy =
-    hydrated && progress.answered > 0
-      ? `${Math.round((progress.correct / progress.answered) * 100)}%`
-      : null;
-
   const navItems: Array<{
     id: NavTab;
     label: string;
@@ -781,12 +776,12 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const aiOnline = Boolean(aiStatus?.configured);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-stone-900">
-      {/* Minimal Sticky Top Navigation Bar */}
-      <header className="sticky top-0 z-30 border-b border-stone-200/90 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1380px] items-center justify-between gap-3 px-4 sm:px-6">
-          {/* Brand */}
-          <div className="flex items-center gap-6">
+    <div className="flex min-h-screen flex-col text-slate-900">
+      {/* Energetic Single-Row Sticky Navigation Bar */}
+      <header className="sticky top-0 z-30 border-b-2 border-slate-200/80 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-[60px] max-w-[1380px] items-center justify-between gap-3 px-4 sm:px-6">
+          {/* Brand + Primary Tabs */}
+          <div className="flex items-center gap-5">
             <button
               type="button"
               onClick={() => {
@@ -794,18 +789,17 @@ export function JomAApp({ manifest }: JomAAppProps) {
                 setSession(null);
                 setMarkResult(null);
               }}
-              className="flex items-center gap-2 text-left cursor-pointer"
+              className="group flex items-center gap-2 text-left cursor-pointer"
             >
-              <span className="grid h-7 w-7 place-items-center rounded-md bg-stone-900 font-mono text-xs font-bold text-white">
+              <span className="font-display grid h-8 w-8 place-items-center rounded-xl bg-blue-600 text-sm font-extrabold text-white shadow-[0_2px_0_#1d4ed8] transition group-hover:-translate-y-0.5">
                 A+
               </span>
-              <span className="font-display text-[15px] font-bold tracking-tight text-stone-900">
+              <span className="font-display text-lg font-extrabold tracking-tight text-slate-900">
                 JomA+
               </span>
             </button>
 
-            {/* Primary Navigation */}
-            <nav aria-label="Main Navigation" className="hidden items-center gap-0.5 md:flex">
+            <nav aria-label="Main Navigation" className="hidden items-center gap-1 md:flex">
               {navItems.map((tab) => {
                 const active = activeTab === tab.id;
                 return (
@@ -813,15 +807,16 @@ export function JomAApp({ manifest }: JomAAppProps) {
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] transition cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[13px] font-bold transition cursor-pointer ${
                       active
-                        ? "bg-stone-100 font-semibold text-stone-900"
-                        : "font-medium text-stone-500 hover:bg-stone-50 hover:text-stone-900"
+                        ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
+                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                     }`}
                   >
+                    <span className={active ? "text-blue-600" : "text-slate-400"}>{tab.icon}</span>
                     <span>{tab.label}</span>
                     {tab.badge ? (
-                      <span className="rounded-full bg-rose-100 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-rose-700">
+                      <span className="rounded-full bg-rose-500 px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-white">
                         {tab.badge}
                       </span>
                     ) : null}
@@ -831,29 +826,31 @@ export function JomAApp({ manifest }: JomAAppProps) {
             </nav>
           </div>
 
-          {/* Compact Utility Actions */}
-          <div className="flex items-center gap-1 sm:gap-1.5">
+          {/* Lively Student HUD & Utility Actions */}
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setMasteryOpen(true)}
-              title="Progress & Mastery"
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 cursor-pointer"
+              title="View your progress & mastery"
+              className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-2.5 py-1.5 text-xs font-extrabold transition hover:border-amber-300 hover:bg-amber-100/70 cursor-pointer"
             >
-              <BarChart3 className="h-3.5 w-3.5 text-stone-400" />
-              <span className="font-mono font-semibold text-stone-800">
-                {hydrated ? progress.xp : 0} XP
+              <span className="inline-flex items-center gap-1 text-orange-600">
+                <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" />
+                <span className="font-mono">{hydrated ? progress.streak : 0}</span>
               </span>
-              {accuracy && (
-                <span className="hidden text-stone-400 sm:inline">· {accuracy}</span>
-              )}
+              <span className="h-3 w-px bg-amber-200" />
+              <span className="inline-flex items-center gap-1 text-amber-700">
+                <Zap className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                <span className="font-mono">{hydrated ? progress.xp : 0} XP</span>
+              </span>
             </button>
 
             <button
               type="button"
               onClick={() => setStudyPlanOpen(true)}
-              className="hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 sm:inline-flex cursor-pointer"
+              className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700 sm:inline-flex cursor-pointer"
             >
-              <Calendar className="h-3.5 w-3.5 text-stone-400" />
+              <Calendar className="h-3.5 w-3.5 text-sky-500" />
               <span>Plan</span>
             </button>
 
@@ -862,18 +859,18 @@ export function JomAApp({ manifest }: JomAAppProps) {
                 <button
                   type="button"
                   onClick={() => setCommunityModal({ open: true, tab: "leaderboard" })}
-                  className="hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 lg:inline-flex cursor-pointer"
+                  className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 lg:inline-flex cursor-pointer"
                 >
-                  <Trophy className="h-3.5 w-3.5 text-stone-400" />
+                  <Trophy className="h-3.5 w-3.5 text-amber-500" />
                   <span>Rank</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setCommunityModal({ open: true, tab: "account" })}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                     authUser
-                      ? "bg-teal-50 text-teal-800 hover:bg-teal-100"
-                      : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
                   }`}
                 >
                   <Cloud className="h-3.5 w-3.5" />
@@ -893,10 +890,10 @@ export function JomAApp({ manifest }: JomAAppProps) {
                   setChatMobileOpen((v) => !v);
                 }
               }}
-              className={`ml-1 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              className={`ml-0.5 inline-flex items-center gap-1.5 rounded-xl border-b-2 px-3 py-1.5 text-xs font-bold transition active:translate-y-[1px] cursor-pointer ${
                 chatDesktopOpen || chatMobileOpen
-                  ? "border-teal-700 bg-teal-700 text-white"
-                  : "border-stone-200 bg-white text-stone-800 hover:border-stone-300 hover:bg-stone-50"
+                  ? "border-teal-900 bg-teal-700 text-white"
+                  : "border-teal-800 bg-teal-600 text-white hover:bg-teal-500"
               }`}
             >
               <MessageSquare className="h-3.5 w-3.5" />
@@ -906,17 +903,17 @@ export function JomAApp({ manifest }: JomAAppProps) {
         </div>
       </header>
 
-      {/* Main Workspace + Optional Docked Tutor Drawer */}
+      {/* Main Content + Optional AI Tutor Panel */}
       <div className="mx-auto flex w-full max-w-[1380px] flex-1 items-start gap-6 px-4 pt-6 pb-24 sm:px-6 md:pb-12">
         <div className="min-w-0 flex-1">
           {errorMsg && (
-            <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
+            <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border-2 border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
               <span>{errorMsg}</span>
               <button
                 type="button"
                 onClick={() => setErrorMsg(null)}
                 aria-label="Dismiss error"
-                className="rounded p-1 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                className="rounded-lg p-1 text-rose-600 hover:bg-rose-100 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -964,7 +961,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
                 onBackToPractice={() => setActiveTab("practice")}
               />
             ) : (
-              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[288px_1fr]">
+              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[296px_1fr]">
                 <div className={session || activeTab === "notes" ? "order-2 lg:order-1" : "order-1"}>
                   <BuilderSidebar
                     subjects={subjects}
@@ -1029,8 +1026,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
                       key={session?.id ?? "home"}
                       subjects={subjects}
                       selectedSubject={subject}
-                      chapterStats={progress.chapterStats}
-                      bestStreak={progress.bestStreak}
+                      progress={hydrated ? progress : DEFAULT_PROGRESS}
                       session={session}
                       answers={answers}
                       elapsedDone={elapsedDone}
@@ -1043,6 +1039,9 @@ export function JomAApp({ manifest }: JomAAppProps) {
                         setSession(null);
                       }}
                       onQuickStart={handleQuickStart}
+                      onStartSelected={() => void runGeneration()}
+                      onOpenMistakes={() => setActiveTab("mistakes")}
+                      onOpenProgress={() => setMasteryOpen(true)}
                       onAnswerMcq={handleAnswerMcq}
                       onSubmitSubjective={(ans, img) => void handleSubmitSubjective(ans, img)}
                       onLoadAnother={() => void runGeneration()}
@@ -1069,13 +1068,13 @@ export function JomAApp({ manifest }: JomAAppProps) {
             )}
           </main>
 
-          <footer className="mt-12 border-t border-stone-200/80 pt-5 text-xs text-stone-400">
+          <footer className="mt-12 border-t border-slate-200/80 pt-5 text-xs font-medium text-slate-400">
             JomA+ · KPM KSSM SPM · {manifest.totals.subjects} subjects · {manifest.totals.chapters}{" "}
             chapters
           </footer>
         </div>
 
-        {/* Context-Aware AI Tutor Panel (opens on demand) */}
+        {/* Context-Aware AI Study Tutor Panel */}
         <GeminiChatSidebar
           desktopOpen={chatDesktopOpen}
           mobileOpen={chatMobileOpen}
@@ -1169,7 +1168,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile Navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-stone-200 bg-white/95 px-1 py-1.5 backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t-2 border-slate-200 bg-white/95 px-1 py-1.5 backdrop-blur md:hidden"
       >
         {navItems.map((tab) => {
           const active = activeTab === tab.id;
@@ -1178,14 +1177,14 @@ export function JomAApp({ manifest }: JomAAppProps) {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 text-[10px] font-semibold transition cursor-pointer ${
-                active ? "text-stone-900" : "text-stone-400"
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition cursor-pointer ${
+                active ? "bg-blue-50 text-blue-700" : "text-slate-400"
               }`}
             >
               {tab.icon}
               <span>{tab.shortLabel}</span>
               {tab.badge ? (
-                <span className="absolute top-0.5 right-2 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white">
+                <span className="absolute top-0.5 right-2 grid h-4 min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
                   {tab.badge}
                 </span>
               ) : null}

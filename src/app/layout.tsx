@@ -1,7 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { JetBrains_Mono, Outfit, Plus_Jakarta_Sans } from "next/font/google";
 import { PwaRegister } from "@/components/PwaRegister";
 import "./globals.css";
+
+const outfit = Outfit({
+  variable: "--font-outfit",
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+});
 
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
@@ -12,14 +18,14 @@ const jakarta = Plus_Jakarta_Sans({
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-mono",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["500", "600", "700"],
 });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://joma-spm-web.vercel.app"),
   title: "JomA+ — SPM KSSM Revision & Practice",
   description:
-    "Focused SPM KSSM practice across 16 subjects and 378 chapters: MCQs, structured essays, quick notes & formulas, timed mock exams, Paper 3 labs, and BM/English oral practice.",
+    "Energetic SPM KSSM practice across 16 subjects and 378 chapters: MCQs, structured essays, quick notes & formulas, timed mock exams, Paper 3 labs, and BM/English oral practice.",
   manifest: "/manifest.json",
   openGraph: {
     title: "JomA+ — SPM KSSM Revision & Practice",
@@ -50,7 +56,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#FAF9F6",
+  themeColor: "#2563EB",
   width: "device-width",
   initialScale: 1,
 };
@@ -59,9 +65,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${jakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${outfit.variable} ${jakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#FAF9F6] text-stone-900 font-sans selection:bg-teal-100 selection:text-teal-950">
+      <body className="min-h-full bg-[#F5F7FB] text-slate-900 font-sans selection:bg-blue-100 selection:text-blue-950">
         <PwaRegister />
         {children}
       </body>

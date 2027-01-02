@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, Download, RotateCcw, Target, Upload, X } from "lucide-react";
+import { BarChart3, BookOpen, Download, Flame, RotateCcw, Target, Upload, X } from "lucide-react";
 import { shortChapter } from "@/lib/data";
 import { spmGradeFromPct } from "@/lib/grader";
+import { SubjectIcon } from "@/lib/subjectIcons";
 import type { ProgressState, SubjectMeta } from "@/lib/types";
 
 interface MasteryModalProps {
@@ -103,23 +104,32 @@ export function MasteryModal({
       role="dialog"
       aria-modal="true"
       aria-label="Progress and Mastery"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/40 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[1px]"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xl animate-rise"
+        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-2 border-slate-200 bg-white shadow-2xl animate-rise"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-4 border-b border-stone-200 px-5 py-4">
-          <div>
-            <h2 className="font-display text-base font-bold text-stone-900">Progress &amp; Mastery</h2>
-            <p className="text-xs text-stone-500">Chapter accuracy, estimated grade, and backups.</p>
+        <div className="flex items-center justify-between gap-4 border-b border-slate-200 bg-blue-50/50 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-600 text-white shadow-[0_2px_0_#1d4ed8]">
+              <BarChart3 className="h-4.5 w-4.5" />
+            </span>
+            <div>
+              <h2 className="font-display text-base font-extrabold text-slate-900">
+                My Progress &amp; Mastery
+              </h2>
+              <p className="text-xs font-medium text-slate-500">
+                Weak-chapter radar, estimated SPM grade &amp; backups.
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-lg p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-stone-800 cursor-pointer"
+            className="rounded-lg p-1.5 text-slate-500 transition hover:bg-white hover:text-slate-900 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -127,64 +137,69 @@ export function MasteryModal({
 
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded-lg border border-stone-200 bg-[#FAF9F6] p-3">
-              <div className="font-mono text-xl font-bold text-stone-900">{progress.answered}</div>
-              <div className="mt-0.5 text-[11px] font-medium text-stone-500">Questions</div>
+            <div className="rounded-xl border-2 border-blue-100 bg-blue-50/50 p-3 text-center">
+              <div className="font-display text-2xl font-extrabold text-blue-700">
+                {progress.answered}
+              </div>
+              <div className="text-[11px] font-bold text-slate-500">Questions</div>
             </div>
-            <div className="rounded-lg border border-stone-200 bg-[#FAF9F6] p-3">
+            <div className="rounded-xl border-2 border-emerald-100 bg-emerald-50/50 p-3 text-center">
               <div
-                className="font-mono text-xl font-bold"
-                style={{ color: progress.answered ? overallGrade.color : "#78716c" }}
+                className="font-display text-2xl font-extrabold"
+                style={{ color: progress.answered ? overallGrade.color : "#64748b" }}
               >
                 {progress.answered ? overallGrade.grade : "—"}
               </div>
-              <div className="mt-0.5 text-[11px] font-medium text-stone-500">
-                Est. Grade ({progress.answered ? `${overallPct}%` : "0%"})
+              <div className="text-[11px] font-bold text-slate-500">
+                Est. ({progress.answered ? `${overallPct}%` : "0%"})
               </div>
             </div>
-            <div className="rounded-lg border border-stone-200 bg-[#FAF9F6] p-3">
-              <div className="font-mono text-xl font-bold text-stone-900">{progress.bestStreak}</div>
-              <div className="mt-0.5 text-[11px] font-medium text-stone-500">Best Streak</div>
+            <div className="rounded-xl border-2 border-orange-100 bg-orange-50/60 p-3 text-center">
+              <div className="font-display inline-flex items-center gap-1 text-2xl font-extrabold text-orange-600">
+                <Flame className="h-5 w-5 fill-orange-500" />
+                {progress.bestStreak}
+              </div>
+              <div className="text-[11px] font-bold text-slate-500">Best Streak</div>
             </div>
-            <div className="rounded-lg border border-stone-200 bg-[#FAF9F6] p-3">
-              <div className="font-mono text-xl font-bold text-stone-900">
+            <div className="rounded-xl border-2 border-amber-100 bg-amber-50/60 p-3 text-center">
+              <div className="font-display text-2xl font-extrabold text-amber-700">
                 {progress.examHistory.length}
               </div>
-              <div className="mt-0.5 text-[11px] font-medium text-stone-500">Mock Exams</div>
+              <div className="text-[11px] font-bold text-slate-500">Mock Exams</div>
             </div>
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold tracking-wider text-stone-400 uppercase">
-              Weakest Chapters
+            <h3 className="font-display text-sm font-extrabold text-slate-900">
+              Weakest Chapters to Revise Next
             </h3>
             {chapterRows.length === 0 ? (
-              <p className="mt-2 rounded-lg border border-stone-200 bg-[#FAF9F6] p-4 text-xs text-stone-500">
-                Answer questions in Practice or Mock Exam to see weak chapters here.
+              <p className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs font-medium text-slate-500">
+                Answer questions in Practice or Mock Exam to unlock weak-chapter tracking.
               </p>
             ) : (
-              <div className="mt-2 divide-y divide-stone-100 rounded-lg border border-stone-200 bg-white">
+              <div className="mt-2 space-y-2">
                 {chapterRows.slice(0, 6).map((row) => {
                   const barColor =
-                    row.pct >= 80 ? "#059669" : row.pct >= 50 ? "#0f766e" : "#dc2626";
+                    row.pct >= 80 ? "#10b981" : row.pct >= 50 ? "#2563eb" : "#ef4444";
                   return (
                     <div
                       key={`${row.slug}|${row.form}|${row.chapter}`}
-                      className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5"
+                      className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-xs font-semibold text-stone-900">
+                        <div className="truncate text-xs font-bold text-slate-900">
                           {row.meta ? row.meta.short : row.slug} · {row.form} ·{" "}
                           {shortChapter(row.chapter, 34)}
                         </div>
                         <div className="mt-1 flex items-center gap-2">
-                          <div className="h-1.5 w-28 overflow-hidden rounded-full bg-stone-100">
+                          <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-200">
                             <div
                               className="h-full rounded-full"
                               style={{ width: `${row.pct}%`, backgroundColor: barColor }}
                             />
                           </div>
-                          <span className="font-mono text-[11px] text-stone-500">
+                          <span className="font-mono text-[11px] font-bold text-slate-600">
                             {row.correct}/{row.answered} ({row.pct}%)
                           </span>
                         </div>
@@ -196,9 +211,9 @@ export function MasteryModal({
                             onOpenNotes(row.slug, row.form, row.chapter);
                             onClose();
                           }}
-                          className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:border-stone-400 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-blue-300 cursor-pointer"
                         >
-                          <BookOpen className="h-3 w-3" /> Notes
+                          <BookOpen className="h-3 w-3 text-blue-600" /> Notes
                         </button>
                         <button
                           type="button"
@@ -206,7 +221,7 @@ export function MasteryModal({
                             onDrillChapter(row.slug, row.form, row.chapter);
                             onClose();
                           }}
-                          className="inline-flex items-center gap-1 rounded-md bg-stone-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-stone-800 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-blue-500 cursor-pointer"
                         >
                           <Target className="h-3 w-3" /> Drill 5
                         </button>
@@ -220,22 +235,27 @@ export function MasteryModal({
 
           {subjectRows.length > 0 && (
             <div>
-              <h3 className="text-xs font-semibold tracking-wider text-stone-400 uppercase">
+              <h3 className="font-display text-sm font-extrabold text-slate-900">
                 Practised Subjects
               </h3>
               <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {subjectRows.map((row) => (
                   <div
                     key={row.meta.slug}
-                    className="rounded-lg border border-stone-200 bg-white px-3.5 py-2.5"
+                    className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5"
                   >
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-stone-900">{row.meta.short}</span>
-                      <span className="font-mono text-stone-500">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-slate-900">
+                        <span style={{ color: row.meta.accent }}>
+                          <SubjectIcon slug={row.meta.slug} className="h-3.5 w-3.5" />
+                        </span>
+                        {row.meta.short}
+                      </span>
+                      <span className="font-mono font-bold text-slate-600">
                         {row.correct}/{row.answered} ({row.pct}%)
                       </span>
                     </div>
-                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-100">
+                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
                       <div
                         className="h-full rounded-full"
                         style={{ width: `${row.pct}%`, backgroundColor: row.meta.accent }}
@@ -247,17 +267,17 @@ export function MasteryModal({
             </div>
           )}
 
-          <div className="border-t border-stone-200 pt-4">
+          <div className="border-t border-slate-200 pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={exportBackup}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:border-stone-400 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border-2 border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-blue-300 cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" /> Export JSON
                 </button>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:border-stone-400">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-blue-300">
                   <Upload className="h-3.5 w-3.5" /> Restore
                   <input
                     type="file"
@@ -272,7 +292,7 @@ export function MasteryModal({
                 <button
                   type="button"
                   onClick={() => setConfirmReset(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border-2 border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" /> Reset
                 </button>
@@ -284,21 +304,21 @@ export function MasteryModal({
                       onResetProgress();
                       setConfirmReset(false);
                     }}
-                    className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
+                    className="rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-700 cursor-pointer"
                   >
                     Confirm Reset
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmReset(false)}
-                    className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 cursor-pointer"
+                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 cursor-pointer"
                   >
                     Cancel
                   </button>
                 </div>
               )}
             </div>
-            {importMsg && <p className="mt-2 text-xs font-medium text-teal-700">{importMsg}</p>}
+            {importMsg && <p className="mt-2 text-xs font-bold text-emerald-700">{importMsg}</p>}
           </div>
         </div>
       </div>

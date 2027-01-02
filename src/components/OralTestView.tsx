@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
+  Award,
   CheckCircle2,
   Clock,
   Eye,
@@ -314,59 +315,74 @@ export function OralTestView({
   return (
     <div className="mx-auto max-w-4xl space-y-6 animate-rise">
       {/* Header & Language Switcher */}
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <h1 className="font-display text-lg font-bold text-stone-900">Oral Test Practice</h1>
-            <p className="text-xs text-stone-500">
-              Bahasa Melayu 1103/3 &amp; English 1119/3 CEFR Speaking with live rubric marking.
-            </p>
+      <div className="rounded-2xl border-2 border-slate-200/90 bg-white p-5 shadow-[0_3px_0_#e2e8f0]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-rose-50 text-rose-600 ring-1 ring-rose-200">
+              <Mic className="h-5 w-5" />
+            </span>
+            <div>
+              <h1 className="font-display text-xl font-extrabold text-slate-900">
+                Oral Test Studio
+              </h1>
+              <p className="text-xs font-medium text-slate-500">
+                Bahasa Melayu 1103/3 &amp; English 1119/3 CEFR Speaking with live rubric marking.
+              </p>
+            </div>
           </div>
-          <span className="font-mono text-xs text-stone-500">
-            {totalCompleted} / {ORAL_PROMPTS.length} practiced
+          <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-mono text-xs font-bold text-emerald-700">
+            <Award className="h-3.5 w-3.5" />
+            {totalCompleted}/{ORAL_PROMPTS.length} practiced
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <button
             type="button"
             onClick={() => switchSubject("bm")}
-            className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left transition cursor-pointer ${
+            className={`flex items-center justify-between rounded-xl border-2 px-4 py-3 text-left transition cursor-pointer ${
               subjectTab === "bm"
-                ? "border-stone-900 bg-white ring-1 ring-stone-900/10"
-                : "border-stone-200 bg-white text-stone-600 hover:border-stone-300"
+                ? "border-rose-500 bg-rose-50/70 shadow-[0_2px_0_#f43f5e]"
+                : "border-slate-200 bg-white hover:border-rose-300"
             }`}
           >
             <div>
-              <div className="text-sm font-semibold text-stone-900">Bahasa Melayu · 1103/3</div>
-              <div className="mt-0.5 text-xs text-stone-500">
+              <div className="font-display text-sm font-extrabold text-slate-900">
+                Bahasa Melayu · 1103/3
+              </div>
+              <div className="mt-0.5 text-xs font-medium text-slate-500">
                 Bahagian A (Individu 40m) &amp; Bahagian B (Kumpulan 30m)
               </div>
             </div>
-            <span className="font-mono text-xs text-stone-400">6 sets</span>
+            <span className="font-mono rounded-lg bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white">
+              6 sets
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => switchSubject("english")}
-            className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left transition cursor-pointer ${
+            className={`flex items-center justify-between rounded-xl border-2 px-4 py-3 text-left transition cursor-pointer ${
               subjectTab === "english"
-                ? "border-stone-900 bg-white ring-1 ring-stone-900/10"
-                : "border-stone-200 bg-white text-stone-600 hover:border-stone-300"
+                ? "border-sky-500 bg-sky-50/70 shadow-[0_2px_0_#0ea5e9]"
+                : "border-slate-200 bg-white hover:border-sky-300"
             }`}
           >
             <div>
-              <div className="text-sm font-semibold text-stone-900">English · 1119/3 CEFR</div>
-              <div className="mt-0.5 text-xs text-stone-500">
+              <div className="font-display text-sm font-extrabold text-slate-900">
+                English · 1119/3 CEFR
+              </div>
+              <div className="mt-0.5 text-xs font-medium text-slate-500">
                 Part 1 Interview, Part 2 Cue Card &amp; Part 3 Mind-Map (24m)
               </div>
             </div>
-            <span className="font-mono text-xs text-stone-400">6 sets</span>
+            <span className="font-mono rounded-lg bg-sky-600 px-2 py-0.5 text-[11px] font-bold text-white">
+              6 sets
+            </span>
           </button>
         </div>
 
-        {/* Set Selector */}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {subjectPrompts.map((p) => {
             const active = p.id === activePrompt.id;
             const done = Boolean(completedIds[p.id]);
@@ -375,20 +391,25 @@ export function OralTestView({
                 key={p.id}
                 type="button"
                 onClick={() => switchPrompt(p)}
-                className={`flex flex-col justify-between rounded-xl border p-3 text-left transition cursor-pointer ${
+                className={`flex flex-col justify-between rounded-xl border-2 p-3 text-left transition cursor-pointer ${
                   active
-                    ? "border-stone-900 bg-white ring-1 ring-stone-900/10"
-                    : "border-stone-200 bg-white hover:border-stone-300"
+                    ? "border-blue-600 bg-blue-50/50 shadow-[0_2px_0_#2563eb]"
+                    : "border-slate-200 bg-white hover:border-blue-300"
                 }`}
               >
                 <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-[11px] font-medium text-stone-500">{p.partLabel}</span>
-                  {done && <CheckCircle2 className="h-3.5 w-3.5 flex-none text-emerald-600" />}
+                  <span
+                    className="rounded-md px-2 py-0.5 text-[10px] font-extrabold text-white"
+                    style={{ backgroundColor: p.accent }}
+                  >
+                    {p.partLabel}
+                  </span>
+                  {done && <CheckCircle2 className="h-4 w-4 flex-none text-emerald-600" />}
                 </div>
-                <div className="mt-1 line-clamp-2 text-xs font-semibold leading-snug text-stone-900">
+                <div className="font-display mt-1.5 line-clamp-2 text-xs font-extrabold leading-snug text-slate-900">
                   {p.title}
                 </div>
-                <div className="mt-1 text-[11px] text-stone-400">
+                <div className="mt-1 text-[11px] font-semibold text-slate-400">
                   {p.theme} · {p.maxMarks} {isBm ? "markah" : "marks"}
                 </div>
               </button>
@@ -398,11 +419,17 @@ export function OralTestView({
       </div>
 
       {/* Active Oral Prompt Workspace */}
-      <section className="overflow-hidden rounded-xl border border-stone-200 bg-white">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-100 p-5">
+      <section
+        className="overflow-hidden rounded-2xl border-2 border-slate-200/90 bg-white shadow-[0_3px_0_#e2e8f0]"
+        style={{ borderTopWidth: 4, borderTopColor: activePrompt.accent }}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 p-5">
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-stone-500">
-              <span className="font-mono font-semibold text-stone-800">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-500">
+              <span
+                className="font-mono rounded-md px-2 py-0.5 font-bold text-white"
+                style={{ backgroundColor: activePrompt.accent }}
+              >
                 {activePrompt.paperCode}
               </span>
               <span>·</span>
@@ -412,7 +439,7 @@ export function OralTestView({
                 {activePrompt.maxMarks} {isBm ? "markah" : "marks"}
               </span>
             </div>
-            <h2 className="font-display mt-1 text-lg font-bold text-stone-900">
+            <h2 className="font-display mt-1.5 text-lg font-extrabold text-slate-900">
               {activePrompt.title}
             </h2>
           </div>
@@ -421,10 +448,10 @@ export function OralTestView({
             <button
               type="button"
               onClick={() => speakText("prompt", promptReadAloudText)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                 speakingAudio === "prompt"
                   ? "border-rose-500 bg-rose-50 text-rose-700"
-                  : "border-stone-200 bg-white text-stone-700 hover:border-stone-400"
+                  : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:text-blue-700"
               }`}
             >
               {speakingAudio === "prompt" ? (
@@ -433,7 +460,7 @@ export function OralTestView({
                 </>
               ) : (
                 <>
-                  <Volume2 className="h-3.5 w-3.5" />
+                  <Volume2 className="h-3.5 w-3.5 text-blue-600" />
                   {isBm ? "Dengar soalan" : "Read prompt"}
                 </>
               )}
@@ -444,13 +471,13 @@ export function OralTestView({
               onClick={() =>
                 setPrepRemaining((cur) => (cur !== null && cur > 0 ? null : activePrompt.prepSeconds))
               }
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-mono text-xs font-medium transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 font-mono text-xs font-bold transition cursor-pointer ${
                 prepRemaining !== null && prepRemaining > 0
                   ? "border-amber-400 bg-amber-50 text-amber-900"
-                  : "border-stone-200 bg-white text-stone-700 hover:border-stone-400"
+                  : "border-slate-200 bg-white text-slate-700 hover:border-amber-300"
               }`}
             >
-              <Clock className="h-3.5 w-3.5" />
+              <Clock className="h-3.5 w-3.5 text-amber-600" />
               {prepRemaining !== null
                 ? prepRemaining === 0
                   ? isBm
@@ -464,22 +491,22 @@ export function OralTestView({
 
         <div className="space-y-4 p-5">
           {activePrompt.stimulusPassage && (
-            <div className="rounded-lg border border-stone-200 bg-[#FAF9F6] p-4">
-              <div className="text-[11px] font-semibold tracking-wider text-stone-400 uppercase">
+            <div className="rounded-xl border-2 border-rose-200/80 bg-rose-50/40 p-4">
+              <div className="text-[11px] font-extrabold tracking-wider text-rose-700 uppercase">
                 Bahan Rangsangan (Petikan)
               </div>
-              <p className="mt-1.5 text-sm leading-relaxed text-stone-800">
+              <p className="mt-1.5 text-sm font-medium leading-relaxed text-slate-800">
                 {activePrompt.stimulusPassage}
               </p>
             </div>
           )}
 
           {activePrompt.cuePoints && (
-            <div className="rounded-lg border border-stone-200 bg-[#FAF9F6] p-4">
-              <div className="text-[11px] font-semibold tracking-wider text-stone-400 uppercase">
+            <div className="rounded-xl border-2 border-sky-200/80 bg-sky-50/50 p-4">
+              <div className="text-[11px] font-extrabold tracking-wider text-sky-800 uppercase">
                 Cue Card — You Should Say
               </div>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-stone-800">
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-semibold text-slate-800">
                 {activePrompt.cuePoints.map((pt, i) => (
                   <li key={i}>{pt}</li>
                 ))}
@@ -488,18 +515,18 @@ export function OralTestView({
           )}
 
           {activePrompt.mindMapCenter && activePrompt.mindMapNodes && (
-            <div className="rounded-lg border border-stone-200 bg-[#FAF9F6] p-4">
-              <div className="text-center text-[11px] font-semibold tracking-wider text-stone-400 uppercase">
+            <div className="rounded-xl border-2 border-blue-200/80 bg-blue-50/40 p-4">
+              <div className="text-center text-[11px] font-extrabold tracking-wider text-blue-700 uppercase">
                 {isBm ? "Peta Minda Perbincangan" : "Discussion Mind-Map"}
               </div>
-              <div className="mx-auto mt-3 max-w-md rounded-lg bg-stone-900 px-4 py-2.5 text-center text-sm font-semibold text-white">
+              <div className="font-display mx-auto mt-3 max-w-md rounded-xl bg-blue-600 px-4 py-2.5 text-center text-sm font-extrabold text-white shadow-[0_2px_0_#1d4ed8]">
                 {activePrompt.mindMapCenter}
               </div>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 {activePrompt.mindMapNodes.map((node, i) => (
                   <div
                     key={i}
-                    className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-800"
+                    className="rounded-xl border border-blue-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800"
                   >
                     {node}
                   </div>
@@ -508,27 +535,26 @@ export function OralTestView({
             </div>
           )}
 
-          <div className="rounded-lg border border-stone-200 bg-white p-4">
-            <div className="text-[11px] font-semibold tracking-wider text-stone-400 uppercase">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
               {isBm ? "Soalan Pentaksir" : "Examiner Prompts"}
             </div>
-            <div className="mt-2 space-y-1.5 text-sm font-medium leading-relaxed text-stone-900">
+            <div className="mt-2 space-y-1.5 text-sm font-semibold leading-relaxed text-slate-900">
               {activePrompt.questions.map((q, i) => (
                 <p key={i}>{q}</p>
               ))}
             </div>
           </div>
 
-          {/* Collapsible Useful Phrases */}
-          <div className="rounded-lg border border-stone-200 bg-[#FAF9F6] px-4 py-3">
+          <div className="rounded-xl border-2 border-amber-200 bg-amber-50/60 px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-stone-700">
-                {isBm ? "Fokus Pentaksir & Ungkapan Berguna" : "Examiner Focus & Useful Phrases"}
+              <span className="text-xs font-extrabold text-amber-900">
+                {isBm ? "Fokus Pentaksir & Ungkapan A+" : "Examiner Focus & High-Band Phrases"}
               </span>
               <button
                 type="button"
                 onClick={() => setShowPhrases((v) => !v)}
-                className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-600 hover:border-stone-400 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100/60 cursor-pointer"
               >
                 {showPhrases ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                 {showPhrases
@@ -540,13 +566,13 @@ export function OralTestView({
                     : "Show phrases"}
               </button>
             </div>
-            <p className="mt-1 text-xs text-stone-500">{activePrompt.examinerFocus}</p>
+            <p className="mt-1 text-xs font-medium text-amber-950">{activePrompt.examinerFocus}</p>
             {showPhrases && (
-              <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-stone-200 pt-2.5">
+              <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-amber-200 pt-2.5">
                 {activePrompt.usefulExpressions.map((expr, i) => (
                   <span
                     key={i}
-                    className="rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700"
+                    className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-bold text-amber-950"
                   >
                     &ldquo;{expr}&rdquo;
                   </span>
@@ -556,38 +582,38 @@ export function OralTestView({
           </div>
 
           {/* Recorder + Transcript */}
-          <div className="rounded-lg border border-stone-200 bg-white p-4">
+          <div className="rounded-xl border-2 border-slate-200 bg-white p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={toggleRecording}
                   disabled={grading}
-                  className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer ${
+                  className={`font-display inline-flex items-center gap-2 rounded-xl border-b-[3px] px-4 py-2 text-xs font-bold text-white transition active:translate-y-[1px] cursor-pointer ${
                     recording
-                      ? "animate-pulse bg-rose-600 hover:bg-rose-700"
-                      : "bg-stone-900 hover:bg-stone-800"
+                      ? "animate-pulse border-rose-800 bg-rose-600 hover:bg-rose-500"
+                      : "border-blue-800 bg-blue-600 hover:bg-blue-500"
                   }`}
                 >
-                  {recording ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                  {recording ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
                   {recording
                     ? isBm
-                      ? "Henti rakaman"
-                      : "Stop speaking"
+                      ? "Henti Rakaman"
+                      : "Stop Speaking"
                     : isBm
-                      ? "Mula bertutur"
-                      : "Start speaking"}
+                      ? "Mula Bertutur (Mikrofon)"
+                      : "Start Speaking (Live Mic)"}
                 </button>
 
                 {!speechSupported && (
-                  <span className="text-[11px] text-stone-400">
+                  <span className="text-[11px] font-medium text-slate-400">
                     Or type your spoken response below
                   </span>
                 )}
               </div>
 
-              <div className="flex items-center gap-3 font-mono text-xs text-stone-500">
-                <span className={recording ? "font-semibold text-rose-600" : ""}>
+              <div className="flex items-center gap-3 font-mono text-xs font-bold text-slate-500">
+                <span className={recording ? "text-rose-600" : ""}>
                   {fmtClock(speakElapsed)} / {fmtClock(activePrompt.speakSeconds)}
                 </span>
                 <span>
@@ -598,7 +624,7 @@ export function OralTestView({
             </div>
 
             {micNote && (
-              <div className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <div className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
                 {micNote}
               </div>
             )}
@@ -614,15 +640,15 @@ export function OralTestView({
                 }}
                 placeholder={
                   isBm
-                    ? "Tekan 'Mula bertutur' atau taip jawapan pertuturan anda di sini..."
-                    : "Click 'Start speaking' or type your spoken response here..."
+                    ? "Tekan 'Mula Bertutur' atau taip jawapan pertuturan anda di sini..."
+                    : "Click 'Start Speaking' or type your spoken response here..."
                 }
-                className="w-full rounded-lg border border-stone-200 bg-[#FAF9F6] p-3 text-sm leading-relaxed text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border-2 border-slate-200 bg-slate-50/70 p-3.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
               />
             </div>
 
             {gradeError && (
-              <div className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+              <div className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
                 {gradeError}
               </div>
             )}
@@ -632,7 +658,7 @@ export function OralTestView({
                 type="button"
                 onClick={() => void handleSubmitOral()}
                 disabled={grading || wordCount < 5}
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-stone-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-stone-800 disabled:opacity-40 cursor-pointer"
+                className="font-display flex flex-1 items-center justify-center gap-2 rounded-xl border-b-[3px] border-teal-800 bg-teal-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-teal-500 active:translate-y-[1px] disabled:opacity-45 cursor-pointer"
               >
                 {grading ? (
                   <>
@@ -642,7 +668,7 @@ export function OralTestView({
                 ) : (
                   <>
                     <Send className="h-3.5 w-3.5" />
-                    {isBm ? "Hantar untuk penilaian (+25 XP)" : "Submit for marking (+25 XP)"}
+                    {isBm ? "Hantar untuk Penilaian (+25 XP)" : "Submit for Oral Marking (+25 XP)"}
                   </>
                 )}
               </button>
@@ -656,7 +682,7 @@ export function OralTestView({
                     setSpeakElapsed(0);
                     setResult(null);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-xs font-medium text-stone-600 hover:border-stone-400 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border-2 border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-600 hover:border-slate-300 cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" /> {isBm ? "Padam" : "Clear"}
                 </button>
@@ -668,7 +694,7 @@ export function OralTestView({
 
       {/* Examiner Score Report */}
       {result && (
-        <section className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 animate-rise">
+        <section className="space-y-4 rounded-2xl border-2 border-emerald-200 bg-white p-5 shadow-[0_3px_0_#a7f3d0] animate-pop">
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
             <ScoreRing
               value={result.totalScore}
@@ -677,15 +703,15 @@ export function OralTestView({
             />
             <div className="flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md bg-stone-900 px-2.5 py-0.5 text-xs font-semibold text-white">
+                <span className="rounded-lg bg-emerald-600 px-2.5 py-0.5 text-xs font-extrabold text-white">
                   {result.bandLabel}
                 </span>
-                <span className="font-mono text-xs text-stone-500">
+                <span className="font-mono text-xs font-bold text-slate-500">
                   {result.wordCount} {isBm ? "perkataan" : "words"}
                   {result.wpm ? ` · ${result.wpm} WPM` : ""}
                 </span>
               </div>
-              <p className="mt-1.5 text-xs text-stone-500">
+              <p className="mt-1.5 text-xs font-medium text-slate-500">
                 {isBm
                   ? "Dinilai mengikut 4 konstruk Ujian Bertutur SPM 1103/3 (+25 XP)."
                   : "Graded against official SPM 1119/3 CEFR Speaking criteria (+25 XP)."}
@@ -697,41 +723,41 @@ export function OralTestView({
             {result.criteria.map((c, idx) => {
               const pct = Math.round((c.score / Math.max(1, c.max)) * 100);
               return (
-                <div key={idx} className="rounded-lg border border-stone-200 bg-[#FAF9F6] p-3.5">
-                  <div className="flex items-center justify-between gap-2 text-xs font-semibold text-stone-900">
+                <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                  <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-900">
                     <span>{c.name}</span>
-                    <span className="font-mono text-stone-700">
+                    <span className="font-mono text-blue-700">
                       {c.score}/{c.max}
                     </span>
                   </div>
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-200">
+                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200">
                     <div
-                      className="h-full rounded-full bg-teal-700 transition-all"
+                      className="h-full rounded-full bg-blue-600 transition-all"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-stone-600">{c.comment}</p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{c.comment}</p>
                 </div>
               );
             })}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/40 p-4">
-              <div className="text-xs font-semibold tracking-wider text-emerald-800 uppercase">
+            <div className="rounded-xl border-2 border-emerald-200 bg-emerald-50/60 p-4">
+              <div className="text-xs font-extrabold tracking-wider text-emerald-800 uppercase">
                 {isBm ? "Kekuatan" : "Strengths"}
               </div>
-              <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-stone-800">
+              <ul className="mt-2 list-disc space-y-1 pl-4 text-xs font-medium leading-relaxed text-slate-800">
                 {result.strengths.map((s, i) => (
                   <li key={i}>{s}</li>
                 ))}
               </ul>
             </div>
-            <div className="rounded-lg border border-amber-200/80 bg-amber-50/40 p-4">
-              <div className="text-xs font-semibold tracking-wider text-amber-900 uppercase">
+            <div className="rounded-xl border-2 border-amber-200 bg-amber-50/60 p-4">
+              <div className="text-xs font-extrabold tracking-wider text-amber-900 uppercase">
                 {isBm ? "Penambahbaikan" : "To Improve"}
               </div>
-              <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-stone-800">
+              <ul className="mt-2 list-disc space-y-1 pl-4 text-xs font-medium leading-relaxed text-slate-800">
                 {result.improvements.map((imp, i) => (
                   <li key={i}>{imp}</li>
                 ))}
@@ -740,30 +766,30 @@ export function OralTestView({
           </div>
 
           {result.sentenceUpgrades.length > 0 && (
-            <div className="rounded-lg border border-stone-200 bg-[#FAF9F6] p-4">
-              <div className="text-xs font-semibold tracking-wider text-stone-500 uppercase">
-                {isBm ? "Penambahbaikan Ayat" : "Sentence Upgrades"}
+            <div className="rounded-xl border-2 border-blue-200/80 bg-blue-50/40 p-4">
+              <div className="text-xs font-extrabold tracking-wider text-blue-700 uppercase">
+                {isBm ? "Penambahbaikan Ayat (Ke A+)" : "A+ Sentence Upgrades"}
               </div>
               <div className="mt-2 space-y-2">
                 {result.sentenceUpgrades.map((u, i) => (
-                  <div key={i} className="rounded-md border border-stone-200 bg-white p-3 text-xs">
+                  <div key={i} className="rounded-lg border border-blue-100 bg-white p-3 text-xs">
                     <div className="text-rose-700 line-through">{u.original}</div>
-                    <div className="mt-1 font-medium text-emerald-800">→ {u.upgraded}</div>
+                    <div className="mt-1 font-bold text-emerald-700">→ {u.upgraded}</div>
                   </div>
                 ))}
               </div>
             </div>
           )}
 
-          <div className="rounded-lg border border-stone-200 bg-[#FAF9F6] p-4">
+          <div className="rounded-xl border-2 border-sky-200 bg-sky-50/50 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-semibold tracking-wider text-stone-500 uppercase">
+              <div className="text-xs font-extrabold tracking-wider text-sky-900 uppercase">
                 {isBm ? "Contoh Jawapan Cemerlang" : "Band A+ Model Spoken Answer"}
               </div>
               <button
                 type="button"
                 onClick={() => speakText("model", result.modelAnswer)}
-                className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:border-stone-400 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-[11px] font-bold text-sky-800 hover:bg-sky-100 cursor-pointer"
               >
                 {speakingAudio === "model" ? (
                   <>
@@ -776,17 +802,17 @@ export function OralTestView({
                 )}
               </button>
             </div>
-            <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-stone-800">
+            <p className="mt-2 whitespace-pre-wrap text-sm font-medium leading-relaxed text-slate-800">
               {result.modelAnswer}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-semibold tracking-wider text-stone-400 uppercase">
+              <div className="text-[11px] font-extrabold tracking-wider text-blue-600 uppercase">
                 {isBm ? "Soalan Susulan" : "Examiner Follow-Up"}
               </div>
-              <p className="mt-0.5 text-sm font-medium text-stone-900">{result.followUpQuestion}</p>
+              <p className="mt-0.5 text-sm font-bold text-slate-900">{result.followUpQuestion}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button
@@ -799,7 +825,7 @@ export function OralTestView({
                     isAnswered: false,
                   })
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-700 hover:border-stone-400 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-teal-200 bg-white px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-50 cursor-pointer"
               >
                 <MessageSquare className="h-3.5 w-3.5" />
                 {isBm ? "Latih dalam Tutor" : "Practice in Tutor"}
@@ -812,9 +838,9 @@ export function OralTestView({
                   const next = list[(idx + 1) % list.length];
                   if (next) switchPrompt(next);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 cursor-pointer"
+                className="font-display inline-flex items-center gap-1.5 rounded-xl border-b-2 border-blue-800 bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-500 cursor-pointer"
               >
-                {isBm ? "Set seterusnya" : "Next set"} <ArrowRight className="h-3.5 w-3.5" />
+                {isBm ? "Set Seterusnya" : "Next Set"} <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>

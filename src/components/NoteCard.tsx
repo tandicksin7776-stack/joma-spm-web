@@ -12,7 +12,7 @@ function renderKeyPoint(point: string) {
   if (colonIdx > 0 && colonIdx < 65) {
     return (
       <>
-        <strong className="font-semibold text-stone-900">{point.slice(0, colonIdx).trim()}:</strong>{" "}
+        <strong className="font-bold text-slate-900">{point.slice(0, colonIdx).trim()}:</strong>{" "}
         <span>{point.slice(colonIdx + 1).trim()}</span>
       </>
     );
@@ -20,34 +20,34 @@ function renderKeyPoint(point: string) {
   return point;
 }
 
-export function NoteCard({ note, accent = "#0f766e" }: NoteCardProps) {
+export function NoteCard({ note, accent = "#2563eb" }: NoteCardProps) {
   return (
     <div className="space-y-4 animate-rise">
       {note.summary && (
         <div
-          className="rounded-xl border border-stone-200 bg-white px-5 py-4 text-[14.5px] leading-relaxed text-stone-700"
-          style={{ borderLeftWidth: 3, borderLeftColor: accent }}
+          className="rounded-2xl border-2 border-slate-200/90 bg-white px-5 py-4 text-[14.5px] font-medium leading-relaxed text-slate-700 shadow-[0_2px_0_#e2e8f0]"
+          style={{ borderLeftWidth: 4, borderLeftColor: accent }}
         >
           {note.summary}
         </div>
       )}
 
       {note.formulas_or_rules?.length > 0 && (
-        <section className="rounded-xl border border-stone-200 bg-white p-5">
-          <h3 className="text-xs font-semibold tracking-wider text-stone-500 uppercase">
+        <section className="rounded-2xl border-2 border-slate-200/90 bg-white p-5 shadow-[0_2px_0_#e2e8f0]">
+          <h3 className="font-display text-sm font-extrabold text-slate-900">
             Key Formulas &amp; Rules
           </h3>
           <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {note.formulas_or_rules.map((f, idx) => (
               <div
                 key={`${f.name}-${idx}`}
-                className="flex flex-col gap-1.5 rounded-lg border border-stone-200/80 bg-[#FAF9F6] p-3.5"
+                className="flex flex-col gap-1.5 rounded-xl border border-blue-200/80 bg-blue-50/40 p-3.5"
               >
-                <div className="text-[11px] font-semibold text-stone-500">{f.name}</div>
-                <div className="font-mono rounded-md border border-stone-200 bg-white px-2.5 py-1.5 text-[13.5px] font-semibold whitespace-pre-wrap break-words text-stone-900">
+                <div className="text-[11px] font-bold text-blue-700">{f.name}</div>
+                <div className="font-mono rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-[13.5px] font-bold whitespace-pre-wrap break-words text-slate-900">
                   {f.expression}
                 </div>
-                {f.note && <p className="text-xs leading-relaxed text-stone-600">{f.note}</p>}
+                {f.note && <p className="text-xs leading-relaxed text-slate-600">{f.note}</p>}
               </div>
             ))}
           </div>
@@ -55,18 +55,18 @@ export function NoteCard({ note, accent = "#0f766e" }: NoteCardProps) {
       )}
 
       {note.key_points?.length > 0 && (
-        <section className="rounded-xl border border-stone-200 bg-white p-5">
-          <h3 className="text-xs font-semibold tracking-wider text-stone-500 uppercase">
+        <section className="rounded-2xl border-2 border-slate-200/90 bg-white p-5 shadow-[0_2px_0_#e2e8f0]">
+          <h3 className="font-display text-sm font-extrabold text-slate-900">
             Main Revision Points
           </h3>
-          <ol className="mt-3 divide-y divide-stone-100">
+          <ol className="mt-3 space-y-2">
             {note.key_points.map((pt, idx) => (
               <li
                 key={idx}
-                className="flex items-start gap-3 py-2.5 text-[14px] leading-relaxed text-stone-700 first:pt-0 last:pb-0"
+                className="flex items-start gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-[14px] leading-relaxed text-slate-700"
               >
-                <span className="font-mono mt-0.5 w-5 flex-none text-xs font-semibold text-stone-400">
-                  {String(idx + 1).padStart(2, "0")}
+                <span className="font-mono mt-0.5 grid h-6 w-6 flex-none place-items-center rounded-md bg-blue-600 text-[11px] font-bold text-white">
+                  {idx + 1}
                 </span>
                 <span>{renderKeyPoint(pt)}</span>
               </li>
@@ -76,11 +76,11 @@ export function NoteCard({ note, accent = "#0f766e" }: NoteCardProps) {
       )}
 
       {note.exam_tips?.length > 0 && (
-        <section className="rounded-xl border border-amber-200/80 border-l-[3px] border-l-amber-500 bg-amber-50/50 p-4 text-stone-800">
-          <h3 className="text-xs font-semibold tracking-wider text-amber-900 uppercase">
+        <section className="rounded-2xl border-2 border-amber-200 border-l-4 border-l-amber-500 bg-amber-50/70 p-4 text-slate-800">
+          <h3 className="font-display text-sm font-extrabold text-amber-900">
             Exam Tips &amp; Common Traps
           </h3>
-          <ul className="mt-2 list-disc space-y-1.5 pl-4 text-[13.5px] leading-relaxed text-stone-800">
+          <ul className="mt-2 list-disc space-y-1.5 pl-4 text-[13.5px] font-medium leading-relaxed text-amber-950">
             {note.exam_tips.map((tip, idx) => (
               <li key={idx}>{tip}</li>
             ))}

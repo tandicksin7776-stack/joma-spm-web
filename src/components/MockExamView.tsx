@@ -11,6 +11,8 @@ import {
   Flag,
   Play,
   RotateCcw,
+  Timer,
+  Trophy,
 } from "lucide-react";
 import {
   fetchSubjectQuestions,
@@ -20,6 +22,7 @@ import {
   shortChapter,
 } from "@/lib/data";
 import { spmGradeFromPct } from "@/lib/grader";
+import { SubjectIcon } from "@/lib/subjectIcons";
 import type { ExamRecord, Letter, McqQuestion, SubjectMeta } from "@/lib/types";
 import { ScoreRing } from "./ScoreRing";
 
@@ -182,27 +185,36 @@ export function MockExamView({
   if (stage === "setup") {
     return (
       <div className="mx-auto max-w-3xl space-y-6 animate-rise">
-        <div className="rounded-xl border border-stone-200 bg-white p-6">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h1 className="font-display text-lg font-bold text-stone-900">Timed Mock Exam</h1>
-              <p className="mt-0.5 text-xs text-stone-500">
-                Kertas 1 simulator with countdown timer, SPM grade estimate, and chapter breakdown.
-              </p>
+        <div className="rounded-2xl border-2 border-slate-200/90 bg-white p-6 shadow-[0_3px_0_#e2e8f0]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="grid h-11 w-11 place-items-center rounded-2xl bg-blue-50 text-blue-600 ring-1 ring-blue-200">
+                <Timer className="h-5 w-5" />
+              </span>
+              <div>
+                <h1 className="font-display text-xl font-extrabold text-slate-900">
+                  Timed Mock Exam
+                </h1>
+                <p className="text-xs font-medium text-slate-500">
+                  Kertas 1 countdown with live SPM grade estimate &amp; weak-chapter breakdown.
+                </p>
+              </div>
             </div>
-            <span className="font-mono text-xs text-stone-400">{maxAvailableMcqs} MCQs ready</span>
+            <span className="font-mono rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">
+              {maxAvailableMcqs} MCQs ready
+            </span>
           </div>
 
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-stone-600">Subject</label>
+              <label className="mb-1 block text-xs font-bold text-slate-600">Subject</label>
               <select
                 value={selectedSlug}
                 onChange={(e) => {
                   setSelectedSlug(e.target.value);
                   setFormChoice("ALL");
                 }}
-                className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-medium text-stone-900 outline-none focus:border-stone-900"
+                className="w-full rounded-xl border-2 border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
               >
                 {subjects.map((s) => (
                   <option key={s.slug} value={s.slug}>
@@ -213,11 +225,11 @@ export function MockExamView({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-stone-600">Scope</label>
+              <label className="mb-1 block text-xs font-bold text-slate-600">Form Scope</label>
               <select
                 value={formChoice}
                 onChange={(e) => setFormChoice(e.target.value)}
-                className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-medium text-stone-900 outline-none focus:border-stone-900"
+                className="w-full rounded-xl border-2 border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
               >
                 <option value="ALL">
                   All Forms ({subject.forms[0]}–{subject.forms[subject.forms.length - 1]})
@@ -231,8 +243,8 @@ export function MockExamView({
             </div>
 
             <div>
-              <div className="mb-1.5 text-xs font-medium text-stone-600">Questions</div>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="mb-1.5 text-xs font-bold text-slate-600">Questions</div>
+              <div className="grid grid-cols-3 gap-2">
                 {Q_COUNTS.map((n) => (
                   <button
                     key={n}
@@ -241,10 +253,10 @@ export function MockExamView({
                       setQCount(n);
                       setTimeMin(n === 40 ? 75 : n === 20 ? 30 : 15);
                     }}
-                    className={`rounded-lg border py-2 font-mono text-xs font-semibold transition cursor-pointer ${
+                    className={`rounded-xl border py-2 font-mono text-xs font-bold transition cursor-pointer ${
                       qCount === n
-                        ? "border-stone-900 bg-stone-900 text-white"
-                        : "border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300"
+                        ? "border-blue-700 bg-blue-600 text-white shadow-[0_2px_0_#1d4ed8]"
+                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300"
                     }`}
                   >
                     {n} MCQs
@@ -254,17 +266,17 @@ export function MockExamView({
             </div>
 
             <div>
-              <div className="mb-1.5 text-xs font-medium text-stone-600">Time limit</div>
+              <div className="mb-1.5 text-xs font-bold text-slate-600">Time Limit</div>
               <div className="grid grid-cols-4 gap-1.5">
                 {TIME_MINS.map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setTimeMin(m)}
-                    className={`rounded-lg border py-2 font-mono text-xs font-semibold transition cursor-pointer ${
+                    className={`rounded-xl border py-2 font-mono text-xs font-bold transition cursor-pointer ${
                       timeMin === m
-                        ? "border-stone-900 bg-stone-900 text-white"
-                        : "border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300"
+                        ? "border-blue-700 bg-blue-600 text-white shadow-[0_2px_0_#1d4ed8]"
+                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300"
                     }`}
                   >
                     {m}m
@@ -275,7 +287,7 @@ export function MockExamView({
           </div>
 
           {error && (
-            <div className="mt-4 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
               <AlertCircle className="h-4 w-4 flex-none" /> {error}
             </div>
           )}
@@ -284,24 +296,24 @@ export function MockExamView({
             type="button"
             disabled={loading}
             onClick={() => void startExam()}
-            className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
+            className="font-display mt-5 flex w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-blue-800 bg-blue-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-blue-500 active:translate-y-[1px] disabled:opacity-50 cursor-pointer"
           >
-            <Play className="h-4 w-4" />
+            <Play className="h-4 w-4 fill-white" />
             {loading
-              ? "Preparing paper..."
-              : `Start ${Math.min(qCount, maxAvailableMcqs)}-question exam (${timeMin} min)`}
+              ? "Preparing exam paper..."
+              : `Start ${Math.min(qCount, maxAvailableMcqs)}-Question Exam (${timeMin} min)`}
           </button>
         </div>
 
         {examHistory.length > 0 && (
-          <div className="rounded-xl border border-stone-200 bg-white p-5">
-            <h2 className="mb-3 text-xs font-semibold tracking-wider text-stone-400 uppercase">
-              Past Results
+          <div className="rounded-2xl border-2 border-slate-200/90 bg-white p-5 shadow-[0_3px_0_#e2e8f0]">
+            <h2 className="font-display mb-3 flex items-center gap-2 text-base font-extrabold text-slate-900">
+              <Trophy className="h-4 w-4 text-amber-500" /> Past Results
             </h2>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-stone-200 text-[11px] font-semibold text-stone-400 uppercase">
+                  <tr className="border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase">
                     <th className="py-2 pr-3">Subject</th>
                     <th className="py-2 pr-3">Scope</th>
                     <th className="py-2 pr-3">Score</th>
@@ -309,25 +321,25 @@ export function MockExamView({
                     <th className="py-2">Time</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-stone-100">
+                <tbody className="divide-y divide-slate-100">
                   {[...examHistory].reverse().slice(0, 8).map((rec) => {
                     const g = spmGradeFromPct(rec.pct);
                     return (
-                      <tr key={rec.id} className="text-stone-700">
-                        <td className="py-2.5 pr-3 font-semibold text-stone-900">{rec.subject}</td>
-                        <td className="py-2.5 pr-3 text-stone-500">{rec.form}</td>
-                        <td className="py-2.5 pr-3 font-mono font-medium">
+                      <tr key={rec.id} className="text-slate-700">
+                        <td className="py-2.5 pr-3 font-bold text-slate-900">{rec.subject}</td>
+                        <td className="py-2.5 pr-3 text-slate-500">{rec.form}</td>
+                        <td className="py-2.5 pr-3 font-mono font-semibold">
                           {rec.score}/{rec.total} ({rec.pct}%)
                         </td>
                         <td className="py-2.5 pr-3">
                           <span
-                            className="font-mono inline-block rounded px-2 py-0.5 text-[11px] font-bold text-white"
+                            className="font-mono inline-block rounded-md px-2 py-0.5 text-[11px] font-bold text-white"
                             style={{ backgroundColor: g.color }}
                           >
                             {rec.grade}
                           </span>
                         </td>
-                        <td className="py-2.5 font-mono text-stone-500">
+                        <td className="py-2.5 font-mono text-slate-500">
                           {formatElapsed(rec.elapsedSecs)}
                         </td>
                       </tr>
@@ -351,42 +363,56 @@ export function MockExamView({
 
     return (
       <div className="mx-auto max-w-5xl space-y-4 animate-rise">
-        <div className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white/95 px-4 py-3 backdrop-blur">
-          <div>
-            <div className="text-sm font-semibold text-stone-900">{subject.short} Mock Exam</div>
-            <div className="text-xs text-stone-500">
-              {answeredCount}/{questions.length} answered · {flagged.size} flagged
+        <div className="sticky top-[68px] z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="grid h-9 w-9 place-items-center rounded-xl border"
+              style={{
+                backgroundColor: subject.tint,
+                borderColor: `${subject.accent}35`,
+                color: subject.accent,
+              }}
+            >
+              <SubjectIcon slug={subject.slug} className="h-4.5 w-4.5" />
+            </span>
+            <div>
+              <div className="font-display text-sm font-extrabold text-slate-900">
+                {subject.short} Mock Exam
+              </div>
+              <div className="text-xs font-medium text-slate-500">
+                {answeredCount}/{questions.length} answered · {flagged.size} flagged
+              </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
             <div
-              className={`font-mono flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold ${
+              className={`font-mono flex items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-sm font-extrabold ${
                 isUrgent
-                  ? "animate-pulse border-rose-300 bg-rose-50 text-rose-700"
+                  ? "animate-pulse border-rose-400 bg-rose-50 text-rose-700"
                   : isWarn
-                    ? "border-amber-300 bg-amber-50 text-amber-800"
-                    : "border-stone-200 bg-[#FAF9F6] text-stone-900"
+                    ? "border-amber-400 bg-amber-50 text-amber-800"
+                    : "border-blue-200 bg-blue-50 text-blue-800"
               }`}
             >
-              <Clock className="h-3.5 w-3.5" />
+              <Clock className="h-4 w-4" />
               {formatCountdown(remainingSecs)}
             </div>
             <button
               type="button"
               onClick={finishExam}
-              className="rounded-lg bg-stone-900 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-stone-800 cursor-pointer"
+              className="rounded-xl border-b-2 border-emerald-800 bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-emerald-500 cursor-pointer"
             >
               Finish &amp; Grade
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_240px]">
-          <div className="rounded-xl border border-stone-200 bg-white p-5">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_248px]">
+          <div className="rounded-2xl border-2 border-slate-200/90 bg-white p-5 shadow-[0_3px_0_#e2e8f0]">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
-                <span className="font-mono rounded bg-stone-100 px-2 py-0.5 font-semibold text-stone-900">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
+                <span className="font-display rounded-lg bg-blue-600 px-2.5 py-0.5 font-extrabold text-white">
                   Q{curIdx + 1} / {questions.length}
                 </span>
                 <span>{q.form}</span>
@@ -396,22 +422,22 @@ export function MockExamView({
               <button
                 type="button"
                 onClick={() => toggleFlag(curIdx)}
-                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+                className={`inline-flex items-center gap-1 rounded-lg border-2 px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
                   flagged.has(curIdx)
                     ? "border-amber-400 bg-amber-50 text-amber-900"
-                    : "border-stone-200 bg-white text-stone-600 hover:border-stone-300"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-amber-300"
                 }`}
               >
-                <Flag className="h-3 w-3" />
+                <Flag className="h-3.5 w-3.5" />
                 {flagged.has(curIdx) ? "Flagged" : "Flag"}
               </button>
             </div>
 
-            <div className="mt-4 whitespace-pre-wrap text-[15.5px] font-medium leading-relaxed text-stone-900">
+            <div className="mt-4 whitespace-pre-wrap text-[16px] font-semibold leading-relaxed text-slate-900">
               {q.question}
             </div>
 
-            <div className="mt-5 space-y-2">
+            <div className="mt-5 space-y-2.5">
               {LETTERS.map((letter) => {
                 const picked = answers[curIdx] === letter;
                 return (
@@ -419,22 +445,22 @@ export function MockExamView({
                     key={letter}
                     type="button"
                     onClick={() => setAnswers((prev) => ({ ...prev, [curIdx]: letter }))}
-                    className={`flex w-full items-start gap-3 rounded-lg border px-3.5 py-3 text-left transition cursor-pointer ${
+                    className={`flex w-full items-start gap-3 rounded-xl border-2 border-b-[3px] px-3.5 py-3 text-left transition active:translate-y-[1px] cursor-pointer ${
                       picked
-                        ? "border-stone-900 bg-stone-50 ring-1 ring-stone-900/10"
-                        : "border-stone-200 bg-white hover:border-stone-400"
+                        ? "border-blue-600 bg-blue-50"
+                        : "border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50/30"
                     }`}
                   >
                     <span
-                      className={`font-mono mt-0.5 grid h-6 w-6 flex-none place-items-center rounded text-xs font-semibold ${
+                      className={`font-mono mt-0.5 grid h-7 w-7 flex-none place-items-center rounded-lg text-xs font-extrabold ${
                         picked
-                          ? "bg-stone-900 text-white"
-                          : "border border-stone-200 bg-stone-50 text-stone-600"
+                          ? "bg-blue-600 text-white"
+                          : "border-2 border-slate-200 bg-slate-50 text-slate-600"
                       }`}
                     >
                       {letter}
                     </span>
-                    <span className="pt-0.5 whitespace-pre-wrap text-[14.5px] text-stone-800">
+                    <span className="pt-0.5 whitespace-pre-wrap text-[15px] font-medium text-slate-800">
                       {q.options[letter]}
                     </span>
                   </button>
@@ -442,12 +468,12 @@ export function MockExamView({
               })}
             </div>
 
-            <div className="mt-6 flex items-center justify-between gap-2 border-t border-stone-100 pt-4">
+            <div className="mt-6 flex items-center justify-between gap-2 border-t border-slate-100 pt-4">
               <button
                 type="button"
                 disabled={curIdx === 0}
                 onClick={() => setCurIdx((i) => Math.max(0, i - 1))}
-                className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 transition hover:border-stone-400 disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-xl border-2 border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:border-slate-300 disabled:opacity-40 cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4" /> Previous
               </button>
@@ -455,7 +481,7 @@ export function MockExamView({
                 <button
                   type="button"
                   onClick={() => setCurIdx((i) => Math.min(questions.length - 1, i + 1))}
-                  className="inline-flex items-center gap-1 rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-stone-800 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-xl border-b-2 border-blue-800 bg-blue-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-blue-500 cursor-pointer"
                 >
                   Next <ChevronRight className="h-4 w-4" />
                 </button>
@@ -463,7 +489,7 @@ export function MockExamView({
                 <button
                   type="button"
                   onClick={finishExam}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border-b-2 border-emerald-800 bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-500 cursor-pointer"
                 >
                   <CheckCircle2 className="h-4 w-4" /> Submit Paper
                 </button>
@@ -471,8 +497,8 @@ export function MockExamView({
             </div>
           </div>
 
-          <div className="rounded-xl border border-stone-200 bg-white p-4">
-            <h3 className="text-[11px] font-semibold tracking-wider text-stone-400 uppercase">
+          <div className="rounded-2xl border-2 border-slate-200/90 bg-white p-4 shadow-[0_3px_0_#e2e8f0]">
+            <h3 className="text-xs font-extrabold tracking-wider text-slate-400 uppercase">
               Navigator
             </h3>
             <div className="mt-3 grid grid-cols-5 gap-1.5">
@@ -485,14 +511,14 @@ export function MockExamView({
                     key={item.id}
                     type="button"
                     onClick={() => setCurIdx(idx)}
-                    className={`font-mono grid h-8 place-items-center rounded-md border text-xs font-semibold transition cursor-pointer ${
+                    className={`font-mono grid h-8 place-items-center rounded-lg border-2 text-xs font-bold transition cursor-pointer ${
                       isCur
-                        ? "border-stone-900 bg-stone-900 text-white"
+                        ? "border-blue-600 bg-blue-600 text-white"
                         : isFlg
-                          ? "border-amber-400 bg-amber-50 text-amber-900"
+                          ? "border-amber-400 bg-amber-100 text-amber-900"
                           : isAns
                             ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                            : "border-stone-200 bg-stone-50 text-stone-500 hover:border-stone-400"
+                            : "border-slate-200 bg-slate-50 text-slate-500 hover:border-blue-300"
                     }`}
                   >
                     {idx + 1}
@@ -500,7 +526,7 @@ export function MockExamView({
                 );
               })}
             </div>
-            <div className="mt-4 border-t border-stone-100 pt-3 text-[11px] text-stone-400">
+            <div className="mt-4 border-t border-slate-100 pt-3 text-[11px] font-medium text-slate-400">
               Shortcuts: A–D · ←/→ · F flag
             </div>
           </div>
@@ -532,20 +558,25 @@ export function MockExamView({
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 animate-rise">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-stone-200 bg-white p-6">
+      <div
+        className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-slate-200/90 bg-white p-6 shadow-[0_3px_0_#e2e8f0]"
+        style={{ borderTopWidth: 5, borderTopColor: gradeInfo.color }}
+      >
         <div className="flex items-center gap-4">
           <div
-            className="font-mono grid h-16 w-16 flex-none place-items-center rounded-xl text-2xl font-bold text-white"
+            className="font-display grid h-16 w-16 flex-none place-items-center rounded-2xl text-3xl font-extrabold text-white shadow-sm"
             style={{ backgroundColor: gradeInfo.color }}
           >
             {gradeInfo.grade}
           </div>
           <div>
-            <div className="text-xs font-medium text-stone-500">
+            <div className="text-xs font-bold text-blue-600 uppercase">
               Mock Exam Report · {subject.short}
             </div>
-            <h2 className="font-display text-xl font-bold text-stone-900">{gradeInfo.label}</h2>
-            <p className="mt-0.5 text-xs text-stone-600">
+            <h2 className="font-display text-2xl font-extrabold text-slate-900">
+              {gradeInfo.label}
+            </h2>
+            <p className="mt-0.5 text-xs font-medium text-slate-600">
               {correct}/{questions.length} ({pct}%) in {formatElapsed(elapsedSecs)} · Missed
               questions saved to Mistakes.
             </p>
@@ -554,31 +585,31 @@ export function MockExamView({
         <ScoreRing value={correct} total={questions.length} label={`${correct}/${questions.length}`} />
       </div>
 
-      <div className="rounded-xl border border-stone-200 bg-white p-5">
-        <h3 className="mb-3 text-xs font-semibold tracking-wider text-stone-400 uppercase">
+      <div className="rounded-2xl border-2 border-slate-200/90 bg-white p-5 shadow-[0_3px_0_#e2e8f0]">
+        <h3 className="font-display mb-3 text-base font-extrabold text-slate-900">
           Chapter Breakdown (Weakest First)
         </h3>
-        <div className="divide-y divide-stone-100">
+        <div className="space-y-2">
           {chapterRows.map((row) => {
             const p = Math.round((row.correct / row.total) * 100);
-            const barColor = p >= 80 ? "#059669" : p >= 50 ? "#0f766e" : "#dc2626";
+            const barColor = p >= 80 ? "#10b981" : p >= 50 ? "#2563eb" : "#ef4444";
             return (
               <div
                 key={`${row.form}-${row.chapter}`}
-                className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-semibold text-stone-900">
+                  <div className="truncate text-xs font-bold text-slate-900">
                     {row.form} · {row.chapter}
                   </div>
                   <div className="mt-1 flex items-center gap-2">
-                    <div className="h-1.5 w-36 max-w-full overflow-hidden rounded-full bg-stone-100">
+                    <div className="h-2 w-36 max-w-full overflow-hidden rounded-full bg-slate-200">
                       <div
                         className="h-full rounded-full"
                         style={{ width: `${p}%`, backgroundColor: barColor }}
                       />
                     </div>
-                    <span className="font-mono text-[11px] text-stone-500">
+                    <span className="font-mono text-[11px] font-bold text-slate-600">
                       {row.correct}/{row.total} ({p}%)
                     </span>
                   </div>
@@ -586,9 +617,9 @@ export function MockExamView({
                 <button
                   type="button"
                   onClick={() => onOpenNotesFor(subject.slug, row.form, row.chapter)}
-                  className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 hover:border-stone-400 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs font-bold text-blue-700 hover:bg-blue-50 cursor-pointer"
                 >
-                  <BookOpen className="h-3 w-3" /> Notes
+                  <BookOpen className="h-3.5 w-3.5" /> Notes
                 </button>
               </div>
             );
@@ -596,19 +627,17 @@ export function MockExamView({
         </div>
       </div>
 
-      <div className="rounded-xl border border-stone-200 bg-white p-5">
+      <div className="rounded-2xl border-2 border-slate-200/90 bg-white p-5 shadow-[0_3px_0_#e2e8f0]">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold tracking-wider text-stone-400 uppercase">
-            Answer Review
-          </h3>
+          <h3 className="font-display text-base font-extrabold text-slate-900">Answer Review</h3>
           <div className="flex gap-1.5">
             <button
               type="button"
               onClick={() => setReviewFilter("wrong")}
-              className={`rounded-md border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+              className={`rounded-lg border px-3 py-1 text-xs font-bold cursor-pointer ${
                 reviewFilter === "wrong"
-                  ? "border-stone-900 bg-stone-900 text-white"
-                  : "border-stone-200 bg-white text-stone-600"
+                  ? "border-rose-600 bg-rose-600 text-white"
+                  : "border-slate-200 bg-white text-slate-600"
               }`}
             >
               Missed ({questions.length - correct})
@@ -616,10 +645,10 @@ export function MockExamView({
             <button
               type="button"
               onClick={() => setReviewFilter("all")}
-              className={`rounded-md border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+              className={`rounded-lg border px-3 py-1 text-xs font-bold cursor-pointer ${
                 reviewFilter === "all"
-                  ? "border-stone-900 bg-stone-900 text-white"
-                  : "border-stone-200 bg-white text-stone-600"
+                  ? "border-blue-600 bg-blue-600 text-white"
+                  : "border-slate-200 bg-white text-slate-600"
               }`}
             >
               All ({questions.length})
@@ -629,8 +658,8 @@ export function MockExamView({
 
         <div className="space-y-3">
           {reviewItems.length === 0 ? (
-            <p className="rounded-lg bg-emerald-50 p-4 text-xs font-semibold text-emerald-800">
-              Full marks — zero missed questions.
+            <p className="rounded-xl bg-emerald-50 p-4 text-xs font-bold text-emerald-800">
+              Full marks! Zero missed questions on this paper.
             </p>
           ) : (
             reviewItems.map(({ q, idx, chosen }) => {
@@ -638,29 +667,29 @@ export function MockExamView({
               return (
                 <div
                   key={q.id}
-                  className={`rounded-lg border p-4 ${
-                    ok ? "border-emerald-200 bg-emerald-50/30" : "border-rose-200 bg-rose-50/30"
+                  className={`rounded-xl border-2 p-4 ${
+                    ok ? "border-emerald-200 bg-emerald-50/40" : "border-rose-200 bg-rose-50/40"
                   }`}
                 >
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span
-                      className={`font-mono rounded px-1.5 py-0.5 font-semibold text-white ${
+                      className={`font-mono rounded-md px-2 py-0.5 font-bold text-white ${
                         ok ? "bg-emerald-600" : "bg-rose-600"
                       }`}
                     >
                       Q{idx + 1} · {ok ? "Correct" : chosen ? `Picked ${chosen}` : "Skipped"}
                     </span>
-                    <span className="text-stone-500">
+                    <span className="font-semibold text-slate-500">
                       {q.form} · {shortChapter(q.chapter)}
                     </span>
                   </div>
-                  <p className="mt-2 whitespace-pre-wrap text-sm font-medium text-stone-900">
+                  <p className="mt-2 whitespace-pre-wrap text-sm font-semibold text-slate-900">
                     {q.question}
                   </p>
-                  <p className="mt-2 text-xs font-semibold text-emerald-800">
+                  <p className="mt-2 text-xs font-bold text-emerald-800">
                     Answer: {q.answer}) {q.options[q.answer]}
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-stone-600">{q.explanation}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{q.explanation}</p>
                 </div>
               );
             })
@@ -670,9 +699,9 @@ export function MockExamView({
         <button
           type="button"
           onClick={() => setStage("setup")}
-          className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-stone-800 cursor-pointer"
+          className="font-display mt-5 flex w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-blue-800 bg-blue-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-500 cursor-pointer"
         >
-          <RotateCcw className="h-4 w-4" /> Take another mock exam
+          <RotateCcw className="h-4 w-4" /> Take Another Mock Exam
         </button>
       </div>
     </div>

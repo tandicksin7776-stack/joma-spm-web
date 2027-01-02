@@ -1,8 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronUp, FileText, Loader2, Sparkles, Upload, X } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  Loader2,
+  Sparkles,
+  Upload,
+  X,
+} from "lucide-react";
 import { parseTextbookPdf } from "@/lib/pdf";
+import { SubjectIcon } from "@/lib/subjectIcons";
 import type { Difficulty, LoadedPdf, NavTab, PracticeMode, SubjectMeta } from "@/lib/types";
 
 const DIFFICULTIES: Array<{ value: Difficulty; label: string }> = [
@@ -107,15 +117,33 @@ export function BuilderSidebar({
   }
 
   return (
-    <aside className="rounded-xl border border-stone-200 bg-white p-4">
-      <div className="mb-3.5 text-[11px] font-semibold tracking-wider text-stone-400 uppercase">
-        {isNotesTab ? "Filter Notes" : "Practice Setup"}
+    <aside className="rounded-2xl border-2 border-slate-200/90 bg-white p-4 shadow-[0_3px_0_#e2e8f0]">
+      {/* Active Subject Identity Header */}
+      <div className="mb-4 flex items-center gap-2.5 border-b border-slate-100 pb-3">
+        <span
+          className="grid h-9 w-9 flex-none place-items-center rounded-xl border"
+          style={{
+            backgroundColor: subject.tint,
+            borderColor: `${subject.accent}35`,
+            color: subject.accent,
+          }}
+        >
+          <SubjectIcon slug={subject.slug} className="h-4.5 w-4.5" />
+        </span>
+        <div className="min-w-0">
+          <div className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+            {isNotesTab ? "Revision Notes" : "Practice Builder"}
+          </div>
+          <div className="font-display truncate text-sm font-extrabold text-slate-900">
+            {subject.short} · {form}
+          </div>
+        </div>
       </div>
 
       <div className="space-y-3.5">
         {/* Subject */}
         <div>
-          <label htmlFor="builder-subject" className="mb-1 block text-xs font-medium text-stone-600">
+          <label htmlFor="builder-subject" className="mb-1 block text-xs font-bold text-slate-600">
             Subject
           </label>
           <select
@@ -123,7 +151,7 @@ export function BuilderSidebar({
             aria-label="Subject"
             value={subject.slug}
             onChange={(e) => onSubjectChange(e.target.value)}
-            className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-medium text-stone-900 outline-none transition hover:border-stone-300 focus:border-stone-900"
+            className="w-full rounded-xl border-2 border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition hover:border-slate-300 focus:border-blue-500 focus:bg-white"
           >
             {subjects.map((s) => (
               <option key={s.slug} value={s.slug}>
@@ -135,7 +163,7 @@ export function BuilderSidebar({
 
         {/* Form */}
         <div>
-          <div className="mb-1 text-xs font-medium text-stone-600">Form</div>
+          <div className="mb-1 text-xs font-bold text-slate-600">Form</div>
           <div className="flex flex-wrap gap-1.5">
             {subject.forms.map((f) => {
               const active = f === form;
@@ -144,10 +172,10 @@ export function BuilderSidebar({
                   key={f}
                   type="button"
                   onClick={() => onFormChange(f)}
-                  className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                     active
-                      ? "border-stone-900 bg-stone-900 text-white"
-                      : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300 hover:text-stone-900"
+                      ? "border-blue-700 bg-blue-600 text-white shadow-[0_2px_0_#1d4ed8]"
+                      : "border-slate-200 bg-slate-50 text-slate-600 hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700"
                   }`}
                 >
                   {f}
@@ -159,7 +187,7 @@ export function BuilderSidebar({
 
         {/* Chapter */}
         <div>
-          <label htmlFor="builder-chapter" className="mb-1 block text-xs font-medium text-stone-600">
+          <label htmlFor="builder-chapter" className="mb-1 block text-xs font-bold text-slate-600">
             Chapter
           </label>
           <select
@@ -167,7 +195,7 @@ export function BuilderSidebar({
             aria-label="Chapter"
             value={chapter}
             onChange={(e) => onChapterChange(e.target.value)}
-            className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition hover:border-stone-300 focus:border-stone-900"
+            className="w-full rounded-xl border-2 border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-800 outline-none transition hover:border-slate-300 focus:border-blue-500 focus:bg-white"
           >
             <option value="">All chapters ({chapters.length})</option>
             {chapters.map((ch) => (
@@ -186,24 +214,24 @@ export function BuilderSidebar({
                 onModeChange("mcq");
                 onGenerate();
               }}
-              className="flex w-full items-center justify-center rounded-lg bg-stone-900 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-stone-800 cursor-pointer"
+              className="font-display flex w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-blue-800 bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-500 active:translate-y-[1px] active:border-b-[1px] cursor-pointer"
             >
-              Practise {count} MCQs
+              Practise {count} MCQs <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         ) : (
           <>
             {/* Question Format */}
             <div>
-              <div className="mb-1 text-xs font-medium text-stone-600">Question type</div>
-              <div className="grid grid-cols-2 rounded-lg border border-stone-200 bg-stone-50 p-0.5">
+              <div className="mb-1 text-xs font-bold text-slate-600">Question type</div>
+              <div className="grid grid-cols-2 gap-1 rounded-xl border-2 border-slate-200 bg-slate-100/80 p-1">
                 <button
                   type="button"
                   onClick={() => onModeChange("mcq")}
-                  className={`rounded-md py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  className={`rounded-lg py-1.5 text-xs font-bold transition cursor-pointer ${
                     mode === "mcq"
-                      ? "bg-white text-stone-900 shadow-2xs"
-                      : "text-stone-500 hover:text-stone-800"
+                      ? "bg-white text-blue-700 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   Objective
@@ -211,19 +239,19 @@ export function BuilderSidebar({
                 <button
                   type="button"
                   onClick={() => onModeChange("subjective")}
-                  className={`rounded-md py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  className={`rounded-lg py-1.5 text-xs font-bold transition cursor-pointer ${
                     mode === "subjective"
-                      ? "bg-white text-stone-900 shadow-2xs"
-                      : "text-stone-500 hover:text-stone-800"
+                      ? "bg-white text-blue-700 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   Subjective
                 </button>
               </div>
               {mode === "mcq" && subject.papers.objective === null && (
-                <p className="mt-2 rounded-lg border border-stone-200 bg-[#FAF9F6] px-2.5 py-2 text-[11.5px] leading-relaxed text-stone-600">
-                  SPM {subject.short} is written-only ({subject.papers.written}). MCQs below are
-                  extra syllabus drill.
+                <p className="mt-2 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2 text-[11.5px] font-medium leading-relaxed text-sky-900">
+                  SPM {subject.short} is written-only ({subject.papers.written}). MCQs are extra
+                  syllabus drill.
                 </p>
               )}
             </div>
@@ -231,17 +259,17 @@ export function BuilderSidebar({
             {/* Count */}
             {mode === "mcq" && (
               <div>
-                <div className="mb-1 text-xs font-medium text-stone-600">Questions</div>
-                <div className="grid grid-cols-5 gap-1">
+                <div className="mb-1 text-xs font-bold text-slate-600">Questions</div>
+                <div className="grid grid-cols-5 gap-1.5">
                   {COUNTS.map((c) => (
                     <button
                       key={c}
                       type="button"
                       onClick={() => onCountChange(c)}
-                      className={`rounded-md border py-1.5 font-mono text-xs font-semibold transition cursor-pointer ${
+                      className={`rounded-lg border py-1.5 font-mono text-xs font-bold transition cursor-pointer ${
                         count === c
-                          ? "border-stone-900 bg-stone-900 text-white"
-                          : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300"
+                          ? "border-blue-700 bg-blue-600 text-white shadow-[0_2px_0_#1d4ed8]"
+                          : "border-slate-200 bg-slate-50 text-slate-600 hover:border-blue-300 hover:text-blue-700"
                       }`}
                     >
                       {c}
@@ -251,12 +279,12 @@ export function BuilderSidebar({
               </div>
             )}
 
-            {/* Collapsible More Options (Difficulty, DELIMa PDF, Subtopic) */}
-            <div className="border-t border-stone-100 pt-2.5">
+            {/* Collapsible More Options */}
+            <div className="border-t border-slate-100 pt-2.5">
               <button
                 type="button"
                 onClick={() => setOptionsOpen((v) => !v)}
-                className="flex w-full items-center justify-between text-xs font-medium text-stone-500 hover:text-stone-900 cursor-pointer"
+                className="flex w-full items-center justify-between text-xs font-bold text-slate-500 hover:text-blue-700 cursor-pointer"
               >
                 <span>
                   More options{hasAdvancedActive ? " · active" : ""}
@@ -271,17 +299,17 @@ export function BuilderSidebar({
               {optionsOpen && (
                 <div className="mt-3 space-y-3">
                   <div>
-                    <div className="mb-1 text-xs font-medium text-stone-600">Difficulty</div>
+                    <div className="mb-1 text-xs font-bold text-slate-600">Difficulty</div>
                     <div className="grid grid-cols-4 gap-1">
                       {DIFFICULTIES.map((d) => (
                         <button
                           key={d.value}
                           type="button"
                           onClick={() => onDifficultyChange(d.value)}
-                          className={`rounded-md border py-1 text-[11px] font-semibold transition cursor-pointer ${
+                          className={`rounded-lg border py-1 text-[11px] font-bold transition cursor-pointer ${
                             difficulty === d.value
-                              ? "border-stone-900 bg-stone-900 text-white"
-                              : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300"
+                              ? "border-blue-700 bg-blue-600 text-white"
+                              : "border-slate-200 bg-slate-50 text-slate-600 hover:border-blue-300"
                           }`}
                         >
                           {d.label}
@@ -291,15 +319,15 @@ export function BuilderSidebar({
                   </div>
 
                   <div>
-                    <div className="mb-1 text-xs font-medium text-stone-600">Source</div>
-                    <div className="grid grid-cols-2 rounded-lg border border-stone-200 bg-stone-50 p-0.5">
+                    <div className="mb-1 text-xs font-bold text-slate-600">Source</div>
+                    <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-slate-100/80 p-0.5">
                       <button
                         type="button"
                         onClick={() => onSourceChange("syllabus")}
-                        className={`rounded-md py-1 text-[11px] font-semibold transition cursor-pointer ${
+                        className={`rounded-md py-1 text-[11px] font-bold transition cursor-pointer ${
                           source === "syllabus"
-                            ? "bg-white text-stone-900 shadow-2xs"
-                            : "text-stone-500"
+                            ? "bg-white text-blue-700 shadow-2xs"
+                            : "text-slate-500"
                         }`}
                       >
                         KSSM Bank
@@ -307,10 +335,10 @@ export function BuilderSidebar({
                       <button
                         type="button"
                         onClick={() => onSourceChange("textbook")}
-                        className={`rounded-md py-1 text-[11px] font-semibold transition cursor-pointer ${
+                        className={`rounded-md py-1 text-[11px] font-bold transition cursor-pointer ${
                           source === "textbook"
-                            ? "bg-white text-stone-900 shadow-2xs"
-                            : "text-stone-500"
+                            ? "bg-white text-blue-700 shadow-2xs"
+                            : "text-slate-500"
                         }`}
                       >
                         Textbook PDF
@@ -319,19 +347,19 @@ export function BuilderSidebar({
                   </div>
 
                   {source === "textbook" && (
-                    <div className="space-y-2 rounded-lg border border-dashed border-stone-300 bg-[#FAF9F6] p-2.5">
+                    <div className="space-y-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-2.5">
                       {!pdfMeta ? (
                         <label className="flex cursor-pointer flex-col items-center gap-1 py-1.5 text-center">
                           {pdfReading ? (
-                            <Loader2 className="h-4 w-4 animate-spin text-stone-600" />
+                            <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
                           ) : (
-                            <Upload className="h-4 w-4 text-stone-500" />
+                            <Upload className="h-4 w-4 text-blue-600" />
                           )}
-                          <span className="text-xs font-medium text-stone-700">
+                          <span className="text-xs font-bold text-slate-700">
                             {pdfReading ? "Reading PDF..." : "Upload DELIMa PDF"}
                           </span>
-                          <span className="text-[10.5px] text-stone-400">
-                            Processed locally in browser
+                          <span className="text-[10.5px] text-slate-400">
+                            Processed privately in browser
                           </span>
                           <input
                             type="file"
@@ -342,14 +370,14 @@ export function BuilderSidebar({
                         </label>
                       ) : (
                         <div className="space-y-2">
-                          <div className="flex items-center justify-between gap-2 rounded-md border border-stone-200 bg-white px-2.5 py-1.5">
+                          <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
                             <div className="flex min-w-0 items-center gap-1.5">
-                              <FileText className="h-3.5 w-3.5 flex-none text-teal-700" />
+                              <FileText className="h-3.5 w-3.5 flex-none text-blue-600" />
                               <div className="min-w-0">
-                                <div className="truncate text-xs font-semibold text-stone-800">
+                                <div className="truncate text-xs font-bold text-slate-800">
                                   {pdfMeta.name}
                                 </div>
-                                <div className="text-[10px] text-stone-400">
+                                <div className="text-[10px] text-slate-400">
                                   {pdfMeta.numPages} pages
                                 </div>
                               </div>
@@ -358,7 +386,7 @@ export function BuilderSidebar({
                               type="button"
                               onClick={() => onPdfLoaded(null, null, 1, 10)}
                               aria-label="Remove PDF"
-                              className="rounded p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-700 cursor-pointer"
+                              className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
                             >
                               <X className="h-3.5 w-3.5" />
                             </button>
@@ -369,7 +397,7 @@ export function BuilderSidebar({
                               aria-label="Chapter in PDF"
                               value={selectedSection}
                               onChange={(e) => handleSectionChange(Number(e.target.value))}
-                              className="w-full rounded-md border border-stone-200 bg-white px-2 py-1 text-xs text-stone-800"
+                              className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800"
                             >
                               <option value={0}>Custom page range</option>
                               {pdfMeta.sections.map((sec, i) => (
@@ -382,7 +410,7 @@ export function BuilderSidebar({
 
                           <div className="grid grid-cols-2 gap-1.5">
                             <div>
-                              <label className="text-[10px] font-medium text-stone-500">From</label>
+                              <label className="text-[10px] font-bold text-slate-500">From</label>
                               <input
                                 type="number"
                                 min={1}
@@ -391,11 +419,11 @@ export function BuilderSidebar({
                                 onChange={(e) =>
                                   onPageRangeChange(Math.max(1, Number(e.target.value) || 1), pageTo)
                                 }
-                                className="mt-0.5 w-full rounded-md border border-stone-200 bg-white px-2 py-1 text-xs font-semibold text-stone-900"
+                                className="mt-0.5 w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-900"
                               />
                             </div>
                             <div>
-                              <label className="text-[10px] font-medium text-stone-500">To</label>
+                              <label className="text-[10px] font-bold text-slate-500">To</label>
                               <input
                                 type="number"
                                 min={1}
@@ -410,20 +438,20 @@ export function BuilderSidebar({
                                     )
                                   )
                                 }
-                                className="mt-0.5 w-full rounded-md border border-stone-200 bg-white px-2 py-1 text-xs font-semibold text-stone-900"
+                                className="mt-0.5 w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-900"
                               />
                             </div>
                           </div>
                         </div>
                       )}
-                      {pdfError && <p className="text-xs font-medium text-rose-600">{pdfError}</p>}
+                      {pdfError && <p className="text-xs font-semibold text-rose-600">{pdfError}</p>}
                     </div>
                   )}
 
                   <div>
                     <label
                       htmlFor="builder-subtopic"
-                      className="mb-1 block text-xs font-medium text-stone-600"
+                      className="mb-1 block text-xs font-bold text-slate-600"
                     >
                       Subtopic keyword
                     </label>
@@ -434,25 +462,33 @@ export function BuilderSidebar({
                       value={topic}
                       onChange={(e) => onTopicChange(e.target.value)}
                       placeholder="e.g. Newton's Law, Rumusan"
-                      className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 placeholder:text-stone-400 outline-none focus:border-stone-900"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-500"
                     />
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Primary & Secondary CTAs */}
+            {/* Tactile Primary & Secondary CTAs */}
             <div className="space-y-2 pt-1">
               <button
                 type="button"
                 disabled={loading || generatingAi}
                 onClick={onGenerate}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-stone-900 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
+                className="font-display flex w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-blue-800 bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-500 active:translate-y-[1px] active:border-b-[1px] disabled:opacity-50 cursor-pointer"
               >
-                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                {mode === "mcq"
-                  ? `Load ${count} question${count > 1 ? "s" : ""}`
-                  : "Load subjective question"}
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <span>
+                      {mode === "mcq"
+                        ? `Start ${count} Question${count > 1 ? "s" : ""}`
+                        : "Load Subjective Question"}
+                    </span>
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
               </button>
 
               {mode === "mcq" && (
@@ -460,14 +496,14 @@ export function BuilderSidebar({
                   type="button"
                   disabled={loading || generatingAi}
                   onClick={onGenerateAi}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 disabled:opacity-50 cursor-pointer"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border-2 border-teal-200 bg-teal-50/80 px-3 py-2 text-xs font-bold text-teal-800 transition hover:border-teal-300 hover:bg-teal-100/80 disabled:opacity-50 cursor-pointer"
                 >
                   {generatingAi ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Sparkles className="h-3.5 w-3.5 text-teal-700" />
+                    <Sparkles className="h-3.5 w-3.5 text-teal-600" />
                   )}
-                  {generatingAi ? "Generating 5 questions..." : "Generate 5 fresh AI MCQs"}
+                  {generatingAi ? "Generating 5 questions..." : "Generate 5 Fresh AI MCQs"}
                 </button>
               )}
             </div>
