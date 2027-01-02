@@ -327,16 +327,16 @@ export function GeminiChatSidebar({
     .join(" · ");
 
   const panelBody = (isMobileDrawer: boolean) => (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl border-2 border-slate-200/90 bg-white shadow-[0_3px_0_#e2e8f0]">
-      {/* Bright Friendly Teal Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-teal-50/70 px-4 py-3">
+    <div className="flex h-full flex-col overflow-hidden rounded-2xl border-[1.5px] border-slate-200 bg-white shadow-lg">
+      {/* Crisp Modern Campus Tutor Header */}
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-indigo-50/70 px-4 py-3">
         <div className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-teal-600 text-white shadow-[0_2px_0_#0f766e]">
+          <span className="cel-btn-sm grid h-8 w-8 place-items-center rounded-xl bg-indigo-600 text-white">
             <Sparkles className="h-4 w-4" />
           </span>
           <div>
             <div className="font-display text-sm font-extrabold text-slate-900">AI Study Tutor</div>
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-teal-700">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-700">
               <span
                 className={`inline-block h-1.5 w-1.5 rounded-full ${
                   aiOnline ? "bg-emerald-500" : "bg-slate-400"
@@ -649,7 +649,7 @@ export function GeminiChatSidebar({
             type="submit"
             disabled={sending || (!draft.trim() && !attachedImg)}
             aria-label="Send message"
-            className="grid h-10 w-10 flex-none place-items-center rounded-xl border-b-2 border-teal-800 bg-teal-600 text-white transition hover:bg-teal-500 disabled:opacity-40 cursor-pointer"
+            className="cel-btn-sm grid h-10 w-10 flex-none place-items-center rounded-xl bg-indigo-600 text-white disabled:opacity-40 cursor-pointer"
           >
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </button>
@@ -674,7 +674,7 @@ export function GeminiChatSidebar({
           type="button"
           onClick={() => onSetMobileOpen(true)}
           aria-label="Open AI Tutor"
-          className="fixed right-4 bottom-20 z-40 inline-flex items-center gap-1.5 rounded-full border-b-2 border-teal-800 bg-teal-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg transition hover:bg-teal-500 md:bottom-5 xl:hidden cursor-pointer"
+          className="cel-btn-sm fixed right-4 bottom-20 z-40 inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2.5 text-xs font-extrabold text-white md:bottom-5 xl:hidden cursor-pointer"
         >
           <MessageSquare className="h-3.5 w-3.5" />
           AI Tutor

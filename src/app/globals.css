@@ -1,28 +1,123 @@
 @import "tailwindcss";
 
-@theme inline {
-  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
-  --font-display: var(--font-outfit), system-ui, sans-serif;
-  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+/* Light Anime / Modern Campus Design Tokens */
+:root {
+  --campus-bg: #F8FAFC;
+  --campus-surface: #FFFFFF;
+  --campus-ink: #0F172A;
+  --campus-muted: #64748B;
+  --anime-indigo: #4F46E5;
+  --anime-indigo-soft: #EEF2FF;
+  --anime-gold: #F59E0B;
+  --anime-gold-soft: #FEF3C7;
+  --anime-mint: #10B981;
+  --anime-mint-soft: #D1FAE5;
+  --anime-rose: #F43F5E;
+  --cel-border: #1E293B;
+  --cel-shadow-ink: rgba(15, 23, 42, 0.14);
 }
 
-/* Bright, crisp student study canvas with subtle dot-grid notebook feel */
+@theme inline {
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-display), system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-campus-bg: var(--campus-bg);
+  --color-campus-ink: var(--campus-ink);
+  --color-anime-indigo: var(--anime-indigo);
+  --color-anime-gold: var(--anime-gold);
+  --color-anime-mint: var(--anime-mint);
+}
+
 html,
 body {
-  background-color: #F5F7FB;
-  background-image: radial-gradient(rgba(148, 163, 184, 0.22) 1px, transparent 1px);
-  background-size: 24px 24px;
-  color: #0F172A;
+  background-color: var(--campus-bg);
+  color: var(--campus-ink);
   color-scheme: light;
 }
 
 .font-display {
-  font-family: var(--font-outfit), system-ui, sans-serif;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display), system-ui, sans-serif;
+  letter-spacing: -0.025em;
 }
 
 .font-mono {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Cel-shaded modern campus card (Engaging Outside only — never used in Minimalist Quiz/Notes) */
+.campus-card {
+  border: 1.5px solid #CBD5E1;
+  box-shadow: 3px 3px 0 #E2E8F0;
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.15s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.15s ease;
+}
+
+.campus-card-interactive {
+  border: 1.5px solid #CBD5E1;
+  box-shadow: 3px 3px 0 #E2E8F0;
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.15s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.15s ease;
+}
+
+.campus-card-interactive:hover {
+  border-color: #4F46E5;
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 5px 5px 0 rgba(79, 70, 229, 0.18);
+}
+
+.campus-card-interactive:active {
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 rgba(79, 70, 229, 0.16);
+}
+
+/* Snappy cel-shaded primary & accent buttons */
+.cel-btn {
+  border: 2px solid #0F172A;
+  box-shadow: 3px 3px 0 #0F172A;
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.12s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.12s ease;
+}
+
+.cel-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 #0F172A;
+}
+
+.cel-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #0F172A;
+}
+
+.cel-btn-sm {
+  border: 1.5px solid #0F172A;
+  box-shadow: 2px 2px 0 #0F172A;
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.12s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.12s ease;
+}
+
+.cel-btn-sm:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #0F172A;
+}
+
+.cel-btn-sm:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #0F172A;
+}
+
+/* Subtle diagonal anime halftone/speedline stripe accent for dashboard banners */
+.campus-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(79, 70, 229, 0.035) 0px,
+    rgba(79, 70, 229, 0.035) 8px,
+    transparent 8px,
+    transparent 16px
+  );
 }
 
 @keyframes rise {
@@ -38,10 +133,10 @@ body {
 
 @keyframes pop {
   0% {
-    transform: scale(0.96);
+    transform: scale(0.97);
   }
   60% {
-    transform: scale(1.02);
+    transform: scale(1.015);
   }
   100% {
     transform: scale(1);
@@ -53,7 +148,7 @@ body {
 }
 
 .animate-pop {
-  animation: pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pop 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

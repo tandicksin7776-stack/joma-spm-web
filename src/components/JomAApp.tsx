@@ -7,22 +7,26 @@ import {
   Cloud,
   Flame,
   FlaskConical,
+  Home,
   MessageSquare,
   Mic,
+  Pause,
   Pin,
-  Target,
+  Play,
+  Star,
   Timer,
   Trophy,
   X,
-  Zap,
 } from "lucide-react";
 import { ORAL_PROMPTS, type OralPromptSet } from "@/data/oralPrompts";
 import { PAPER3_LABS, type Paper3Lab } from "@/data/paper3Labs";
+import { getScholarRank, getTotalAcademyStars } from "@/lib/campusRank";
 import type { CompressedImage } from "@/lib/image";
 import {
   buildPageTokenMap,
   fetchSubjectNotes,
   fetchSubjectQuestions,
+  formatCountdown,
   getNotesList,
   makeMcqSet,
   pickSubjective,
@@ -57,7 +61,6 @@ import type {
   ProgressState,
   SubjectMeta,
 } from "@/lib/types";
-import { BuilderSidebar } from "./BuilderSidebar";
 import { CommunityModal } from "./CommunityModal";
 import { GeminiChatSidebar, type PinnedQuestionContext } from "./GeminiChatSidebar";
 import { MasteryModal } from "./MasteryModal";
@@ -77,15 +80,15 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const subjects = manifest.subjects;
   const [activeTab, setActiveTab] = useState<NavTab>("practice");
 
-  // Builder state
+  // Campus Hub -> Subject Chapter Picker -> Minimalist Quiz state
   const [subjectSlug, setSubjectSlug] = useState<string>(subjects[0].slug);
+  const [subjectStudioOpen, setSubjectStudioOpen] = useState<boolean>(false);
   const subject: SubjectMeta =
     subjects.find((s) => s.slug === subjectSlug) || subjects[0];
   const [form, setForm] = useState<string>(
     subject.forms.includes("Form 4") ? "Form 4" : subject.forms[0]
   );
   const [chapter, setChapter] = useState<string>("");
-  const [mode, setMode] = useState<PracticeMode>("mcq");
   const [count, setCount] = useState<number>(5);
   const [difficulty, setDifficulty] = useState<Difficulty>("All");
   const [source, setSource] = useState<"syllabus" | "textbook">("syllabus");
@@ -97,6 +100,11 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const [pageFrom, setPageFrom] = useState<number>(1);
   const [pageTo, setPageTo] = useState<number>(10);
 
+  // Focus Domain (25m) live study timer
+  const [focusDurationMin, setFocusDurationMin] = useState<number>(25);
+  const [focusRemaining, setFocusRemaining] = useState<number>(25 * 60);
+  const [focusRunning, setFocusRunning] = useState<boolean>(false);
+
   // Active Practice session state
   const [session, setSession] = useState<ActiveQuizSession | null>(null);
   const [answers, setAnswers] = useState<Record<number, Letter>>({});
@@ -107,7 +115,11 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const [grading, setGrading] = useState<boolean>(false);
   const [loadingQuiz, setLoadingQuiz] = useState<boolean>(false);
   const [generatingAi, setGeneratingAi] = useState<boolean>(false);
-  const [aiStatus, setAiStatus] = useState<{ configured: boolean; provider: string; model: string } | null>(null);
+  const [aiStatus, setAiStatus] = useState<{
+    configured: boolean;
+    provider: string;
+    model: string;
+  } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Live Notes tab state
@@ -145,6 +157,21 @@ export function JomAApp({ manifest }: JomAAppProps) {
   useEffect(() => {
     authRef.current = authUser ? { id: authUser.id, profile: myProfile } : null;
   }, [authUser, myProfile]);
+
+  // Focus Domain countdown ticker
+  useEffect(() => {
+    if (!focusRunning) return;
+    const id = setInterval(() => {
+      setFocusRemaining((prev) => {
+        if (prev <= 1) {
+          setFocusRunning(false);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [focusRunning]);
 
   useEffect(() => {
     let active = true;
@@ -231,6 +258,26 @@ export function JomAApp({ manifest }: JomAAppProps) {
     };
   }, [activeTab, subject, form, chapter, currentNotesKey]);
 
+  function handleSelectFocusPreset(minutes: number) {
+    setFocusRunning(false);
+    setFocusDurationMin(minutes);
+    setFocusRemaining(minutes * 60);
+  }
+
+  function handleToggleFocusTimer() {
+    if (focusRemaining === 0) {
+      setFocusRemaining(focusDurationMin * 60);
+      setFocusRunning(true);
+      return;
+    }
+    setFocusRunning((r) => !r);
+  }
+
+  function handleResetFocusTimer() {
+    setFocusRunning(false);
+    setFocusRemaining(focusDurationMin * 60);
+  }
+
   function handleSubjectChange(nextSlug: string) {
     const nextSubj = subjects.find((s) => s.slug === nextSlug) || subjects[0];
     setSubjectSlug(nextSubj.slug);
@@ -268,10 +315,11 @@ export function JomAApp({ manifest }: JomAAppProps) {
         const targetSubj = subjects.find((s) => s.slug === targetSlug) || subject;
         const targetForm = override?.form ?? form;
         const targetCh = override?.chapter ?? chapter;
-        const targetMode = override?.mode ?? mode;
+        const targetMode = override?.mode ?? "mcq";
         const targetCount = override?.count ?? count;
         const targetDiff = override?.difficulty ?? difficulty;
-        const useBook = !override?.useSyllabus && source === "textbook" && Boolean(pdfFile && pdfMeta);
+        const useBook =
+          !override?.useSyllabus && source === "textbook" && Boolean(pdfFile && pdfMeta);
 
         let pageTokens: Map<number, Set<string>> | undefined;
         let pageRange: [number, number] | undefined;
@@ -356,6 +404,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
         setElapsedDone(null);
         setMarkResult(null);
         setSubmittedAnswer("");
+        setSubjectStudioOpen(true);
         setActiveTab("practice");
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : "Could not load questions.");
@@ -368,7 +417,6 @@ export function JomAApp({ manifest }: JomAAppProps) {
       subjects,
       form,
       chapter,
-      mode,
       count,
       difficulty,
       source,
@@ -386,14 +434,33 @@ export function JomAApp({ manifest }: JomAAppProps) {
     setSubjectSlug(slug);
     setForm(f);
     setChapter(ch);
-    setMode("mcq");
     setCount(5);
     setDifficulty("All");
     setSource("syllabus");
+    setSubjectStudioOpen(true);
     void runGeneration({
       slug,
       form: f,
       chapter: ch,
+      mode: "mcq",
+      count: 5,
+      difficulty: "All",
+      useSyllabus: true,
+    });
+  }
+
+  function handleDailyQuest() {
+    const dayIdx = Math.floor(Date.now() / 86_400_000) % subjects.length;
+    const pick = subjects[dayIdx] || subjects[0];
+    const targetForm = pick.forms.includes("Form 4") ? "Form 4" : pick.forms[0];
+    setSubjectSlug(pick.slug);
+    setForm(targetForm);
+    setChapter("");
+    setSubjectStudioOpen(true);
+    void runGeneration({
+      slug: pick.slug,
+      form: targetForm,
+      chapter: "",
       mode: "mcq",
       count: 5,
       difficulty: "All",
@@ -534,13 +601,13 @@ export function JomAApp({ manifest }: JomAAppProps) {
     setElapsedDone(null);
   }
 
-  async function handleGenerateFreshAi() {
+  async function handleGenerateFreshAi(targetChapterOverride?: string) {
     setErrorMsg(null);
     setGeneratingAi(true);
     try {
       const targetSubj = session?.subject ?? subject;
       const targetForm = session?.form ?? form;
-      const targetCh = session?.chapter ?? chapter;
+      const targetCh = targetChapterOverride ?? session?.chapter ?? chapter;
       const existing = (session?.questions || []).map((q) => q.question);
 
       const [res, nBank] = await Promise.all([
@@ -586,6 +653,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
       setSubmittedAnswer("");
       setSubmittedImage(null);
       setPinnedQuestion(null);
+      setSubjectStudioOpen(true);
       setActiveTab("practice");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not generate AI questions.");
@@ -708,8 +776,8 @@ export function JomAApp({ manifest }: JomAAppProps) {
     icon: React.ReactNode;
     badge?: number;
   }> = [
-    { id: "practice", label: "Practice", shortLabel: "Practice", icon: <Target className="h-4 w-4" /> },
-    { id: "mock", label: "Mock Exam", shortLabel: "Mock", icon: <Timer className="h-4 w-4" /> },
+    { id: "practice", label: "Campus", shortLabel: "Campus", icon: <Home className="h-4 w-4" /> },
+    { id: "mock", label: "Mock Paper", shortLabel: "Mock", icon: <Timer className="h-4 w-4" /> },
     { id: "notes", label: "Notes", shortLabel: "Notes", icon: <BookOpen className="h-4 w-4" /> },
     { id: "labs", label: "Paper 3", shortLabel: "Labs", icon: <FlaskConical className="h-4 w-4" /> },
     { id: "oral", label: "Oral", shortLabel: "Oral", icon: <Mic className="h-4 w-4" /> },
@@ -774,28 +842,47 @@ export function JomAApp({ manifest }: JomAAppProps) {
   })();
 
   const aiOnline = Boolean(aiStatus?.configured);
+  const liveProgress = hydrated ? progress : DEFAULT_PROGRESS;
+  const rankInfo = getScholarRank(liveProgress.xp);
+  const academyStars = getTotalAcademyStars(subjects, liveProgress.chapterStats);
+
+  // Strict Minimalist Zone detector: Quiz sessions & Study Notes strip away gamification HUD
+  const inMinimalistZone =
+    activeTab === "notes" || (activeTab === "practice" && session !== null);
+  const focusActive = focusRunning || focusRemaining < focusDurationMin * 60;
 
   return (
-    <div className="flex min-h-screen flex-col text-slate-900">
-      {/* Energetic Single-Row Sticky Navigation Bar */}
-      <header className="sticky top-0 z-30 border-b-2 border-slate-200/80 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-[60px] max-w-[1380px] items-center justify-between gap-3 px-4 sm:px-6">
-          {/* Brand + Primary Tabs */}
-          <div className="flex items-center gap-5">
+    <div
+      className={`flex min-h-screen flex-col text-slate-900 ${
+        inMinimalistZone ? "bg-white sm:bg-[#F8FAFC]" : "bg-[#F8FAFC]"
+      }`}
+    >
+      {/* Top Navigation Bar — Engaging Outside, Quiet & Minimal Inside */}
+      <header className="sticky top-0 z-30 border-b-[1.5px] border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-[1260px] items-center justify-between gap-3 px-4 sm:px-6">
+          {/* Brand + Nav */}
+          <div className="flex items-center gap-6">
             <button
               type="button"
               onClick={() => {
                 setActiveTab("practice");
                 setSession(null);
+                setSubjectStudioOpen(false);
                 setMarkResult(null);
               }}
-              className="group flex items-center gap-2 text-left cursor-pointer"
+              className="group flex items-center gap-2.5 text-left cursor-pointer"
             >
-              <span className="font-display grid h-8 w-8 place-items-center rounded-xl bg-blue-600 text-sm font-extrabold text-white shadow-[0_2px_0_#1d4ed8] transition group-hover:-translate-y-0.5">
+              <span
+                className={`font-display grid h-8 w-8 place-items-center rounded-xl text-xs font-extrabold text-white transition ${
+                  inMinimalistZone
+                    ? "bg-slate-900"
+                    : "cel-btn-sm bg-indigo-600"
+                }`}
+              >
                 A+
               </span>
               <span className="font-display text-lg font-extrabold tracking-tight text-slate-900">
-                JomA+
+                Jom A+
               </span>
             </button>
 
@@ -806,16 +893,23 @@ export function JomAApp({ manifest }: JomAAppProps) {
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setActiveTab(tab.id)}
+                    onClick={() => {
+                      if (tab.id === "practice" && activeTab === "practice") {
+                        setSession(null);
+                        setSubjectStudioOpen(false);
+                      }
+                      setActiveTab(tab.id);
+                    }}
                     className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[13px] font-bold transition cursor-pointer ${
                       active
-                        ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        ? inMinimalistZone
+                          ? "bg-slate-100 text-slate-900"
+                          : "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200"
+                        : "text-slate-500 hover:bg-slate-100/80 hover:text-slate-900"
                     }`}
                   >
-                    <span className={active ? "text-blue-600" : "text-slate-400"}>{tab.icon}</span>
                     <span>{tab.label}</span>
-                    {tab.badge ? (
+                    {tab.badge && !inMinimalistZone ? (
                       <span className="rounded-full bg-rose-500 px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-white">
                         {tab.badge}
                       </span>
@@ -826,58 +920,84 @@ export function JomAApp({ manifest }: JomAAppProps) {
             </nav>
           </div>
 
-          {/* Lively Student HUD & Utility Actions */}
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setMasteryOpen(true)}
-              title="View your progress & mastery"
-              className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-2.5 py-1.5 text-xs font-extrabold transition hover:border-amber-300 hover:bg-amber-100/70 cursor-pointer"
-            >
-              <span className="inline-flex items-center gap-1 text-orange-600">
-                <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" />
-                <span className="font-mono">{hydrated ? progress.streak : 0}</span>
-              </span>
-              <span className="h-3 w-px bg-amber-200" />
-              <span className="inline-flex items-center gap-1 text-amber-700">
-                <Zap className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
-                <span className="font-mono">{hydrated ? progress.xp : 0} XP</span>
-              </span>
-            </button>
+          {/* Right Controls */}
+          <div className="flex items-center gap-2">
+            {/* Persistent Focus Domain Countdown Pill when active */}
+            {focusActive && (
+              <button
+                type="button"
+                onClick={handleToggleFocusTimer}
+                title={focusRunning ? "Pause Focus Domain" : "Resume Focus Domain"}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 font-mono text-xs font-bold transition cursor-pointer ${
+                  focusRunning
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                    : "border-amber-300 bg-amber-50 text-amber-800"
+                }`}
+              >
+                {focusRunning ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                <span>{formatCountdown(focusRemaining)}</span>
+              </button>
+            )}
 
-            <button
-              type="button"
-              onClick={() => setStudyPlanOpen(true)}
-              className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700 sm:inline-flex cursor-pointer"
-            >
-              <Calendar className="h-3.5 w-3.5 text-sky-500" />
-              <span>Plan</span>
-            </button>
-
-            {cloudEnabled && (
+            {/* Gamification HUD: Shown ONLY outside the Minimalist Zone */}
+            {!inMinimalistZone && (
               <>
                 <button
                   type="button"
-                  onClick={() => setCommunityModal({ open: true, tab: "leaderboard" })}
-                  className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 lg:inline-flex cursor-pointer"
+                  onClick={() => setMasteryOpen(true)}
+                  title={`${rankInfo.rank.title} · Open Scholar Profile`}
+                  className="inline-flex items-center gap-2 rounded-xl border-[1.5px] border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-extrabold text-slate-900 transition hover:border-amber-400 hover:bg-amber-100/80 cursor-pointer"
                 >
-                  <Trophy className="h-3.5 w-3.5 text-amber-500" />
-                  <span>Rank</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCommunityModal({ open: true, tab: "account" })}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                    authUser
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                      : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
-                  }`}
-                >
-                  <Cloud className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">
-                    {authUser ? myProfile?.display_name || "Synced" : "Sign in"}
+                  <span className="inline-flex items-center gap-1 text-orange-600">
+                    <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" />
+                    <span className="font-mono">{liveProgress.streak}</span>
+                  </span>
+                  <span className="h-3 w-px bg-amber-300/80" />
+                  <span className="inline-flex items-center gap-1 text-amber-700">
+                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                    <span className="font-mono">{academyStars.earned}</span>
+                  </span>
+                  <span className="hidden h-3 w-px bg-amber-300/80 sm:inline-block" />
+                  <span className="hidden font-mono text-indigo-700 sm:inline">
+                    {rankInfo.bounty.toLocaleString()}
                   </span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => setStudyPlanOpen(true)}
+                  className="hidden items-center gap-1.5 rounded-xl border-[1.5px] border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-indigo-400 hover:text-indigo-700 sm:inline-flex cursor-pointer"
+                >
+                  <Calendar className="h-3.5 w-3.5 text-indigo-500" />
+                  <span>Plan</span>
+                </button>
+
+                {cloudEnabled && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setCommunityModal({ open: true, tab: "leaderboard" })}
+                      className="hidden items-center gap-1.5 rounded-xl border-[1.5px] border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-amber-400 hover:text-amber-700 lg:inline-flex cursor-pointer"
+                    >
+                      <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                      <span>Rank</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCommunityModal({ open: true, tab: "account" })}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border-[1.5px] px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                        authUser
+                          ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                          : "border-slate-200 bg-white text-slate-700 hover:border-indigo-400 hover:text-indigo-700"
+                      }`}
+                    >
+                      <Cloud className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">
+                        {authUser ? myProfile?.display_name || "Synced" : "Sign in"}
+                      </span>
+                    </button>
+                  </>
+                )}
               </>
             )}
 
@@ -890,10 +1010,14 @@ export function JomAApp({ manifest }: JomAAppProps) {
                   setChatMobileOpen((v) => !v);
                 }
               }}
-              className={`ml-0.5 inline-flex items-center gap-1.5 rounded-xl border-b-2 px-3 py-1.5 text-xs font-bold transition active:translate-y-[1px] cursor-pointer ${
-                chatDesktopOpen || chatMobileOpen
-                  ? "border-teal-900 bg-teal-700 text-white"
-                  : "border-teal-800 bg-teal-600 text-white hover:bg-teal-500"
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                inMinimalistZone
+                  ? chatDesktopOpen || chatMobileOpen
+                    ? "border border-slate-900 bg-slate-900 text-white"
+                    : "border border-slate-200 bg-white text-slate-700 hover:border-slate-400"
+                  : chatDesktopOpen || chatMobileOpen
+                    ? "cel-btn-sm bg-slate-900 text-white"
+                    : "cel-btn-sm bg-indigo-600 text-white"
               }`}
             >
               <MessageSquare className="h-3.5 w-3.5" />
@@ -903,11 +1027,11 @@ export function JomAApp({ manifest }: JomAAppProps) {
         </div>
       </header>
 
-      {/* Main Content + Optional AI Tutor Panel */}
-      <div className="mx-auto flex w-full max-w-[1380px] flex-1 items-start gap-6 px-4 pt-6 pb-24 sm:px-6 md:pb-12">
+      {/* Main Content Area + Optional Docked AI Tutor */}
+      <div className="mx-auto flex w-full max-w-[1260px] flex-1 items-start gap-6 px-4 pt-6 pb-24 sm:px-6 md:pb-14">
         <div className="min-w-0 flex-1">
           {errorMsg && (
-            <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border-2 border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
+            <div className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
               <span>{errorMsg}</span>
               <button
                 type="button"
@@ -958,123 +1082,145 @@ export function JomAApp({ manifest }: JomAAppProps) {
                 subjects={subjects}
                 onMasterAttempt={handleMistakeAttempt}
                 onClearMastered={handleClearMastered}
-                onBackToPractice={() => setActiveTab("practice")}
+                onBackToPractice={() => {
+                  setActiveTab("practice");
+                  setSession(null);
+                  setSubjectStudioOpen(false);
+                }}
+              />
+            ) : activeTab === "notes" ? (
+              <NotesView
+                subjects={subjects}
+                subject={subject}
+                form={form}
+                chapter={chapter}
+                notes={notesList}
+                loading={notesLoading}
+                onSelectSubject={handleSubjectChange}
+                onSelectForm={handleFormChange}
+                onSelectChapter={setChapter}
+                onPractiseChapter={(ch) => {
+                  setChapter(ch);
+                  setCount(5);
+                  void runGeneration({ chapter: ch, mode: "mcq", count: 5, useSyllabus: true });
+                }}
               />
             ) : (
-              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[296px_1fr]">
-                <div className={session || activeTab === "notes" ? "order-2 lg:order-1" : "order-1"}>
-                  <BuilderSidebar
-                    subjects={subjects}
-                    activeTab={activeTab}
-                    subject={subject}
-                    form={form}
-                    chapter={chapter}
-                    mode={mode}
-                    count={count}
-                    difficulty={difficulty}
-                    source={source}
-                    topic={topic}
-                    pdfMeta={pdfMeta}
-                    pageFrom={pageFrom}
-                    pageTo={pageTo}
-                    loading={loadingQuiz}
-                    generatingAi={generatingAi}
-                    onSubjectChange={handleSubjectChange}
-                    onFormChange={handleFormChange}
-                    onChapterChange={setChapter}
-                    onModeChange={(m) => {
-                      setMode(m);
-                      setActiveTab("practice");
-                    }}
-                    onCountChange={setCount}
-                    onDifficultyChange={setDifficulty}
-                    onSourceChange={setSource}
-                    onTopicChange={setTopic}
-                    onPdfLoaded={(file, meta, from, to) => {
-                      setPdfFile(file);
-                      setPdfMeta(meta);
-                      setPageFrom(from);
-                      setPageTo(to);
-                    }}
-                    onPageRangeChange={(from, to) => {
-                      setPageFrom(from);
-                      setPageTo(to);
-                    }}
-                    onGenerate={() => void runGeneration()}
-                    onGenerateAi={() => void handleGenerateFreshAi()}
-                  />
-                </div>
-
-                <div className={session || activeTab === "notes" ? "order-1 lg:order-2" : "order-2"}>
-                  {activeTab === "notes" ? (
-                    <NotesView
-                      subject={subject}
-                      form={form}
-                      chapter={chapter}
-                      notes={notesList}
-                      loading={notesLoading}
-                      onSelectChapter={setChapter}
-                      onPractiseChapter={(ch) => {
-                        setChapter(ch);
-                        setMode("mcq");
-                        setCount(5);
-                        void runGeneration({ chapter: ch, mode: "mcq", count: 5, useSyllabus: true });
-                      }}
-                    />
-                  ) : (
-                    <PracticeView
-                      key={session?.id ?? "home"}
-                      subjects={subjects}
-                      selectedSubject={subject}
-                      progress={hydrated ? progress : DEFAULT_PROGRESS}
-                      session={session}
-                      answers={answers}
-                      elapsedDone={elapsedDone}
-                      markResult={markResult}
-                      submittedAnswer={submittedAnswer}
-                      submittedImage={submittedImage}
-                      grading={grading}
-                      onSelectSubjectTile={(slug) => {
-                        handleSubjectChange(slug);
-                        setSession(null);
-                      }}
-                      onQuickStart={handleQuickStart}
-                      onStartSelected={() => void runGeneration()}
-                      onOpenMistakes={() => setActiveTab("mistakes")}
-                      onOpenProgress={() => setMasteryOpen(true)}
-                      onAnswerMcq={handleAnswerMcq}
-                      onSubmitSubjective={(ans, img) => void handleSubmitSubjective(ans, img)}
-                      onLoadAnother={() => void runGeneration()}
-                      onGenerateFreshAi={() => void handleGenerateFreshAi()}
-                      generatingAi={generatingAi}
-                      onTryAnotherChapterEssay={() => {
-                        setChapter("");
-                        void runGeneration({ chapter: "", mode: "subjective" });
-                      }}
-                      onRetryMissed={handleRetryMissed}
-                      onOpenNotesFor={handleOpenNotesFor}
-                      onBackHome={() => {
-                        setSession(null);
-                        setMarkResult(null);
-                        setPinnedQuestion(null);
-                        setActiveTab("practice");
-                      }}
-                      onAskChatbot={handleAskAboutQuestion}
-                      compactGrid={chatDesktopOpen}
-                    />
-                  )}
-                </div>
-              </div>
+              <PracticeView
+                key={session?.id ?? (subjectStudioOpen ? `studio-${subject.slug}` : "home")}
+                subjects={subjects}
+                selectedSubject={subject}
+                subjectStudioOpen={subjectStudioOpen}
+                form={form}
+                count={count}
+                difficulty={difficulty}
+                source={source}
+                topic={topic}
+                pdfMeta={pdfMeta}
+                pageFrom={pageFrom}
+                pageTo={pageTo}
+                loadingQuiz={loadingQuiz}
+                generatingAi={generatingAi}
+                progress={liveProgress}
+                focusDurationMin={focusDurationMin}
+                focusRemaining={focusRemaining}
+                focusRunning={focusRunning}
+                onSelectFocusPreset={handleSelectFocusPreset}
+                onToggleFocusTimer={handleToggleFocusTimer}
+                onResetFocusTimer={handleResetFocusTimer}
+                session={session}
+                answers={answers}
+                elapsedDone={elapsedDone}
+                markResult={markResult}
+                submittedAnswer={submittedAnswer}
+                submittedImage={submittedImage}
+                grading={grading}
+                onOpenSubjectStudio={(slug) => {
+                  handleSubjectChange(slug);
+                  setSession(null);
+                  setSubjectStudioOpen(true);
+                }}
+                onCloseSubjectStudio={() => {
+                  setSession(null);
+                  setSubjectStudioOpen(false);
+                }}
+                onFormChange={handleFormChange}
+                onCountChange={setCount}
+                onDifficultyChange={setDifficulty}
+                onSourceChange={setSource}
+                onTopicChange={setTopic}
+                onPdfLoaded={(file, meta, from, to) => {
+                  setPdfFile(file);
+                  setPdfMeta(meta);
+                  setPageFrom(from);
+                  setPageTo(to);
+                }}
+                onPageRangeChange={(from, to) => {
+                  setPageFrom(from);
+                  setPageTo(to);
+                }}
+                onStartChapterMcq={(ch, qCount) => {
+                  setChapter(ch);
+                  void runGeneration({
+                    slug: subject.slug,
+                    form,
+                    chapter: ch,
+                    mode: "mcq",
+                    count: qCount ?? count,
+                  });
+                }}
+                onStartChapterEssay={(ch) => {
+                  setChapter(ch);
+                  void runGeneration({
+                    slug: subject.slug,
+                    form,
+                    chapter: ch,
+                    mode: "subjective",
+                  });
+                }}
+                onQuickStart={handleQuickStart}
+                onDailyQuest={handleDailyQuest}
+                onOpenMistakes={() => setActiveTab("mistakes")}
+                onOpenMock={() => setActiveTab("mock")}
+                onOpenProgress={() => setMasteryOpen(true)}
+                onAnswerMcq={handleAnswerMcq}
+                onSubmitSubjective={(ans, img) => void handleSubmitSubjective(ans, img)}
+                onLoadAnother={() => void runGeneration()}
+                onGenerateFreshAi={(ch) => void handleGenerateFreshAi(ch)}
+                onTryAnotherChapterEssay={() => {
+                  setChapter("");
+                  void runGeneration({ chapter: "", mode: "subjective" });
+                }}
+                onRetryMissed={handleRetryMissed}
+                onOpenNotesFor={handleOpenNotesFor}
+                onBackToStudio={() => {
+                  setSession(null);
+                  setMarkResult(null);
+                  setPinnedQuestion(null);
+                  setSubjectStudioOpen(true);
+                }}
+                onBackHome={() => {
+                  setSession(null);
+                  setMarkResult(null);
+                  setPinnedQuestion(null);
+                  setSubjectStudioOpen(false);
+                  setActiveTab("practice");
+                }}
+                onAskChatbot={handleAskAboutQuestion}
+                compactGrid={chatDesktopOpen}
+              />
             )}
           </main>
 
-          <footer className="mt-12 border-t border-slate-200/80 pt-5 text-xs font-medium text-slate-400">
-            JomA+ · KPM KSSM SPM · {manifest.totals.subjects} subjects · {manifest.totals.chapters}{" "}
-            chapters
-          </footer>
+          {!inMinimalistZone && (
+            <footer className="mt-14 border-t border-slate-200 pt-5 text-xs font-medium text-slate-400">
+              Jom A+ · KPM KSSM SPM · {manifest.totals.subjects} subjects · {manifest.totals.chapters}{" "}
+              chapters
+            </footer>
+          )}
         </div>
 
-        {/* Context-Aware AI Study Tutor Panel */}
+        {/* Context-Aware AI Study Tutor Drawer */}
         <GeminiChatSidebar
           desktopOpen={chatDesktopOpen}
           mobileOpen={chatMobileOpen}
@@ -1168,7 +1314,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile Navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t-2 border-slate-200 bg-white/95 px-1 py-1.5 backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-slate-200 bg-white/95 px-1 py-1.5 backdrop-blur md:hidden"
       >
         {navItems.map((tab) => {
           const active = activeTab === tab.id;
@@ -1178,7 +1324,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition cursor-pointer ${
-                active ? "bg-blue-50 text-blue-700" : "text-slate-400"
+                active ? "bg-indigo-50 text-indigo-700" : "text-slate-400"
               }`}
             >
               {tab.icon}

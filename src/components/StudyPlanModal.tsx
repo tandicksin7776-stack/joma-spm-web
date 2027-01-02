@@ -194,12 +194,12 @@ export function StudyPlanModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-2 border-slate-200 bg-white shadow-2xl animate-rise"
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-2 border-slate-900 bg-white shadow-[5px_5px_0_#0F172A] animate-rise"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-sky-50/60 px-5 py-4">
+        <div className="campus-stripes flex items-center justify-between gap-3 border-b border-slate-200 bg-indigo-50/70 px-5 py-4">
           <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-sky-600 text-white shadow-[0_2px_0_#0369a1]">
+            <span className="cel-btn-sm grid h-9 w-9 place-items-center rounded-xl bg-indigo-600 text-white">
               <Calendar className="h-4.5 w-4.5" />
             </span>
             <div>
@@ -327,7 +327,7 @@ export function StudyPlanModal({
               type="button"
               onClick={() => void generatePlan()}
               disabled={loading}
-              className="font-display flex w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-blue-800 bg-blue-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-blue-500 active:translate-y-[1px] disabled:opacity-50 cursor-pointer"
+              className="font-display cel-btn flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-extrabold text-white disabled:opacity-50 cursor-pointer"
             >
               {loading ? (
                 <>

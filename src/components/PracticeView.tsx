@@ -7,29 +7,54 @@ import {
   Award,
   BookOpen,
   Camera,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
+  FileText,
   Flame,
-  Lightbulb,
+  ImagePlus,
   Loader2,
   MessageSquare,
+  Pause,
+  PenLine,
   Play,
+  RefreshCw,
   RotateCcw,
   Send,
+  SlidersHorizontal,
   Sparkles,
+  Star,
+  Timer,
+  Upload,
   X,
   Zap,
 } from "lucide-react";
+import {
+  BUDDY_QUOTES,
+  getScholarRank,
+  getSubjectStars,
+  getTotalAcademyStars,
+} from "@/lib/campusRank";
 import { compressImageFile, type CompressedImage } from "@/lib/image";
-import { spmGradeFromPct } from "@/lib/grader";
-import { SubjectIcon } from "@/lib/subjectIcons";
+import { parseTextbookPdf } from "@/lib/pdf";
+import { chapterStatKey } from "@/lib/storage";
+import {
+  SubjectIcon,
+  getSubjectTheme,
+  type SubjectStream,
+} from "@/lib/subjectIcons";
 import type { PinnedQuestionContext } from "./GeminiChatSidebar";
-import { QUICK_STARTS, formatElapsed, pagesText, shortChapter } from "@/lib/data";
+import {
+  QUICK_STARTS,
+  formatCountdown,
+  formatElapsed,
+  pagesText,
+  shortChapter,
+} from "@/lib/data";
 import type {
   ChapterNote,
   Difficulty,
   Letter,
+  LoadedPdf,
   MarkResult,
   McqQuestion,
   ProgressState,
@@ -39,7 +64,26 @@ import type {
 import { NoteCard } from "./NoteCard";
 import { ScoreRing } from "./ScoreRing";
 
+/**
+ * Drop your custom Malaysian-uniform anime mascot art into `public/mascot.png`
+ * and set this constant to `"/mascot.png"` to display it inside the A+ Study Buddy card.
+ */
+const MASCOT_AVATAR_URL: string | null = null;
+
 const LETTERS: Letter[] = ["A", "B", "C", "D"];
+const COUNTS = [5, 10, 20];
+const DIFFICULTIES: Difficulty[] = ["All", "Easy", "Medium", "Hard"];
+const FOCUS_PRESETS = [
+  { label: "25m Focus", minutes: 25 },
+  { label: "15m Sprint", minutes: 15 },
+  { label: "5m Break", minutes: 5 },
+];
+const STREAM_TABS: Array<{ id: "All" | SubjectStream; label: string }> = [
+  { id: "All", label: "All Subjects" },
+  { id: "Core", label: "Core" },
+  { id: "STEM", label: "STEM" },
+  { id: "Commerce", label: "Commerce & Arts" },
+];
 
 export interface ActiveQuizSession {
   id: string;
@@ -75,7 +119,24 @@ interface TutorThreadState {
 interface PracticeViewProps {
   subjects: SubjectMeta[];
   selectedSubject: SubjectMeta;
+  subjectStudioOpen: boolean;
+  form: string;
+  count: number;
+  difficulty: Difficulty;
+  source: "syllabus" | "textbook";
+  topic: string;
+  pdfMeta: LoadedPdf | null;
+  pageFrom: number;
+  pageTo: number;
+  loadingQuiz: boolean;
+  generatingAi: boolean;
   progress: ProgressState;
+  focusDurationMin: number;
+  focusRemaining: number;
+  focusRunning: boolean;
+  onSelectFocusPreset: (minutes: number) => void;
+  onToggleFocusTimer: () => void;
+  onResetFocusTimer: () => void;
   session: ActiveQuizSession | null;
   answers: Record<number, Letter>;
   elapsedDone: number | null;
@@ -83,45 +144,56 @@ interface PracticeViewProps {
   submittedAnswer: string;
   submittedImage?: string | null;
   grading: boolean;
-  onSelectSubjectTile: (slug: string) => void;
+  onOpenSubjectStudio: (slug: string) => void;
+  onCloseSubjectStudio: () => void;
+  onFormChange: (form: string) => void;
+  onCountChange: (count: number) => void;
+  onDifficultyChange: (diff: Difficulty) => void;
+  onSourceChange: (src: "syllabus" | "textbook") => void;
+  onTopicChange: (topic: string) => void;
+  onPdfLoaded: (file: File | null, meta: LoadedPdf | null, from: number, to: number) => void;
+  onPageRangeChange: (from: number, to: number) => void;
+  onStartChapterMcq: (chapter: string, qCount?: number) => void;
+  onStartChapterEssay: (chapter: string) => void;
   onQuickStart: (slug: string, form: string, chapter: string) => void;
-  onStartSelected: () => void;
+  onDailyQuest: () => void;
   onOpenMistakes: () => void;
+  onOpenMock: () => void;
   onOpenProgress: () => void;
   onAnswerMcq: (qIndex: number, letter: Letter) => void;
   onSubmitSubjective: (answerText: string, answerImage?: CompressedImage | null) => void;
   onLoadAnother: () => void;
-  onGenerateFreshAi: () => void;
-  generatingAi: boolean;
+  onGenerateFreshAi: (chapter?: string) => void;
   onTryAnotherChapterEssay: () => void;
   onRetryMissed: (missed: McqQuestion[]) => void;
   onOpenNotesFor: (slug: string, form: string, chapter: string) => void;
+  onBackToStudio: () => void;
   onBackHome: () => void;
   onAskChatbot?: (q: PinnedQuestionContext) => void;
   compactGrid?: boolean;
 }
 
-function getLevelInfo(xp: number) {
-  const step = 150;
-  const level = Math.floor(xp / step) + 1;
-  const inLevel = xp % step;
-  const pct = Math.min(100, Math.round((inLevel / step) * 100));
-  const titles = [
-    "SPM Starter",
-    "Active Learner",
-    "Rising Scholar",
-    "Credit Climber",
-    "Distinction Hunter",
-    "A+ Contender",
-  ];
-  const title = titles[Math.min(level - 1, titles.length - 1)];
-  return { level, inLevel, step, pct, title };
-}
-
 export function PracticeView({
   subjects,
   selectedSubject,
+  subjectStudioOpen,
+  form,
+  count,
+  difficulty,
+  source,
+  topic,
+  pdfMeta,
+  pageFrom,
+  pageTo,
+  loadingQuiz,
+  generatingAi,
   progress,
+  focusDurationMin,
+  focusRemaining,
+  focusRunning,
+  onSelectFocusPreset,
+  onToggleFocusTimer,
+  onResetFocusTimer,
   session,
   answers,
   elapsedDone,
@@ -129,23 +201,41 @@ export function PracticeView({
   submittedAnswer,
   submittedImage,
   grading,
-  onSelectSubjectTile,
+  onOpenSubjectStudio,
+  onCloseSubjectStudio,
+  onFormChange,
+  onCountChange,
+  onDifficultyChange,
+  onSourceChange,
+  onTopicChange,
+  onPdfLoaded,
+  onPageRangeChange,
+  onStartChapterMcq,
+  onStartChapterEssay,
   onQuickStart,
-  onStartSelected,
+  onDailyQuest,
   onOpenMistakes,
+  onOpenMock,
   onOpenProgress,
   onAnswerMcq,
   onSubmitSubjective,
   onLoadAnother,
   onGenerateFreshAi,
-  generatingAi,
   onTryAnotherChapterEssay,
   onRetryMissed,
   onOpenNotesFor,
+  onBackToStudio,
   onBackHome,
   onAskChatbot,
   compactGrid = false,
 }: PracticeViewProps) {
+  const [quoteIdx, setQuoteIdx] = useState(0);
+  const [streamFilter, setStreamFilter] = useState<"All" | SubjectStream>("All");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [pdfReading, setPdfReading] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [selectedSection, setSelectedSection] = useState(0);
+
   const [cheatOpen, setCheatOpen] = useState(false);
   const [draftAnswer, setDraftAnswer] = useState("");
   const [draftPhoto, setDraftPhoto] = useState<CompressedImage | null>(null);
@@ -155,20 +245,23 @@ export function PracticeView({
   const [modelOpen, setModelOpen] = useState(false);
   const [tutorThreads, setTutorThreads] = useState<Record<number, TutorThreadState>>({});
 
-  const subjBySlug = new Map(subjects.map((s) => [s.slug, s]));
   const chapterStats = progress.chapterStats;
-  const bestStreak = progress.bestStreak;
 
-  function subjectMastery(slug: string): { answered: number; pct: number } {
-    let ans = 0;
-    let cor = 0;
-    for (const [key, stat] of Object.entries(chapterStats)) {
-      if (key.startsWith(`${slug}|`)) {
-        ans += stat.answered;
-        cor += stat.correct;
-      }
+  async function handlePdfUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPdfError(null);
+    setPdfReading(true);
+    try {
+      const meta = await parseTextbookPdf(file);
+      setSelectedSection(0);
+      onSourceChange("textbook");
+      onPdfLoaded(file, meta, 1, Math.min(meta.numPages, 10));
+    } catch (err) {
+      setPdfError(err instanceof Error ? err.message : "Could not read that PDF file.");
+    } finally {
+      setPdfReading(false);
     }
-    return { answered: ans, pct: ans > 0 ? Math.round((cor / ans) * 100) : 0 };
   }
 
   async function sendTutorMessage(qIndex: number, q: McqQuestion, chosen: Letter, followUp?: string) {
@@ -228,163 +321,379 @@ export function PracticeView({
     }
   }
 
-  // ---------- ENERGETIC STUDENT HOME ----------
-  if (!session) {
-    const lvl = getLevelInfo(progress.xp);
-    const overallPct =
-      progress.answered > 0 ? Math.round((progress.correct / progress.answered) * 100) : null;
-    const estGrade = overallPct !== null ? spmGradeFromPct(overallPct) : null;
+  // =========================================================================
+  // 1. ENGAGING OUTSIDE: LIGHT ANIME / MODERN CAMPUS HOME DASHBOARD
+  // =========================================================================
+  if (!session && !subjectStudioOpen) {
+    const rankInfo = getScholarRank(progress.xp);
+    const academyStars = getTotalAcademyStars(subjects, chapterStats);
+    const currentQuote = BUDDY_QUOTES[quoteIdx % BUDDY_QUOTES.length];
+    const visibleSubjects =
+      streamFilter === "All"
+        ? subjects
+        : subjects.filter((s) => getSubjectTheme(s.slug).stream === streamFilter);
 
     return (
-      <div className="space-y-6 animate-rise">
-        {/* Compact Energetic Level & Momentum Card */}
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-slate-200/90 bg-white px-5 py-4 shadow-[0_3px_0_#e2e8f0]">
-          <div className="flex min-w-0 flex-1 items-center gap-3.5">
-            <button
-              type="button"
-              onClick={onOpenProgress}
-              className="grid h-12 w-12 flex-none place-items-center rounded-2xl border-2 border-amber-300 bg-amber-50 text-amber-600 transition hover:scale-105 cursor-pointer"
-              title="Open progress breakdown"
-            >
-              <span className="font-display text-base font-extrabold leading-none">
-                L{lvl.level}
-              </span>
-            </button>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-base font-extrabold text-slate-900">
-                  Jom berlatih! · {lvl.title}
-                </h1>
-                {estGrade && (
-                  <span
-                    className="font-mono rounded-lg px-2 py-0.5 text-[11px] font-bold text-white"
-                    style={{ backgroundColor: estGrade.color }}
-                  >
-                    Est. {estGrade.grade} ({overallPct}%)
-                  </span>
-                )}
-              </div>
-              <div className="mt-1.5 flex items-center gap-2.5">
-                <div className="h-2.5 w-full max-w-[260px] overflow-hidden rounded-full bg-slate-100 ring-1 ring-inset ring-slate-200/80">
+      <div className="space-y-7 animate-rise">
+        {/* Top Campus Bento: A+ Study Buddy + SPM Bounty (Left) & Focus Domain 25m (Right) */}
+        <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {/* A+ Study Buddy & Scholar Rank / SPM Bounty Card */}
+          <div className="campus-card campus-stripes flex flex-col justify-between gap-5 rounded-2xl bg-white p-5 sm:p-6 lg:col-span-7">
+            <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+              {/* Clean Placeholder Avatar Slot for Custom Malaysian-Uniform Anime Mascot */}
+              <div className="relative flex-none">
+                {MASCOT_AVATAR_URL ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={MASCOT_AVATAR_URL}
+                    alt="A+ Study Buddy Mascot"
+                    className="h-24 w-24 rounded-2xl border-2 border-slate-900 bg-indigo-50 object-cover shadow-[3px_3px_0_#0F172A] sm:h-28 sm:w-28"
+                  />
+                ) : (
                   <div
-                    className="h-full rounded-full bg-amber-400 transition-all duration-500"
-                    style={{ width: `${Math.max(8, lvl.pct)}%` }}
+                    aria-label="A+ Study Buddy custom mascot avatar slot"
+                    className="flex h-24 w-24 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-indigo-400 bg-indigo-50/75 p-2 text-center shadow-[3px_3px_0_rgba(79,70,229,0.16)] sm:h-28 sm:w-28"
+                  >
+                    <span className="grid h-10 w-10 place-items-center rounded-xl border-[1.5px] border-indigo-300 bg-white text-indigo-600">
+                      <ImagePlus className="h-5 w-5" />
+                    </span>
+                    <span className="mt-1.5 text-[10px] font-extrabold leading-tight text-indigo-700">
+                      Mascot Slot
+                    </span>
+                    <span className="text-[9px] font-semibold text-indigo-400">
+                      public/mascot.png
+                    </span>
+                  </div>
+                )}
+                <span className="absolute -right-1.5 -bottom-1.5 rounded-lg border-[1.5px] border-slate-900 bg-amber-400 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-slate-950">
+                  A+
+                </span>
+              </div>
+
+              {/* Speech Quote & Companion Header */}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-display text-base font-extrabold text-slate-900">
+                      A+ Study Buddy
+                    </span>
+                    <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-indigo-700 uppercase">
+                      {currentQuote.tag}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setQuoteIdx((n) => (n + 1) % BUDDY_QUOTES.length)}
+                    title="Next motivation quote"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-500 transition hover:border-indigo-300 hover:text-indigo-700 cursor-pointer"
+                  >
+                    <RefreshCw className="h-3 w-3" /> Next
+                  </button>
+                </div>
+
+                <p className="mt-2 rounded-xl border-[1.5px] border-slate-200 bg-slate-50/90 px-3.5 py-2.5 text-sm font-semibold leading-relaxed text-slate-800">
+                  &ldquo;{currentQuote.line}&rdquo;
+                </p>
+              </div>
+            </div>
+
+            {/* Shonen-Inspired SPM Bounty & Scholar Rank Bar */}
+            <div className="rounded-xl border-[1.5px] border-slate-200 bg-slate-50/80 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onOpenProgress}
+                    style={{
+                      backgroundColor: rankInfo.rank.badgeBg,
+                      color: rankInfo.rank.badgeColor,
+                      borderColor: `${rankInfo.rank.badgeColor}40`,
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border-[1.5px] px-2.5 py-1 text-xs font-extrabold transition hover:brightness-95 cursor-pointer"
+                  >
+                    <Award className="h-3.5 w-3.5" />
+                    Rank {rankInfo.rank.level} · {rankInfo.rank.title}
+                  </button>
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-extrabold text-amber-800">
+                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                    {academyStars.earned}/{academyStars.total} Stars
+                  </span>
+                </div>
+
+                <div className="text-right">
+                  <span className="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
+                    SPM Bounty
+                  </span>
+                  <div className="font-mono text-lg font-extrabold leading-none text-slate-900">
+                    {rankInfo.bounty.toLocaleString()} <span className="text-xs text-amber-600">PT</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3">
+                <div className="h-2.5 w-full overflow-hidden rounded-full border border-slate-300 bg-white">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500 transition-all duration-500"
+                    style={{ width: `${Math.max(6, rankInfo.pct)}%` }}
                   />
                 </div>
-                <span className="font-mono text-[11px] font-bold text-slate-500">
-                  {lvl.inLevel}/{lvl.step} XP to Lv.{lvl.level + 1}
-                </span>
+                <div className="mt-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-500">
+                  <span>
+                    {rankInfo.nextRank
+                      ? `Next rank: ${rankInfo.nextRank.title}`
+                      : "Max Scholar Rank achieved!"}
+                  </span>
+                  {rankInfo.nextRank && (
+                    <span className="font-mono font-bold text-indigo-700">
+                      {rankInfo.remaining.toLocaleString()} PT to go
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {progress.mistakes.length > 0 && (
+          {/* Focus Domain (25m) & Quick Quest Card */}
+          <div className="campus-card flex flex-col justify-between gap-4 rounded-2xl bg-white p-5 sm:p-6 lg:col-span-5">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-wider text-indigo-600 uppercase">
+                  <Timer className="h-4 w-4" /> Focus Domain
+                </div>
+                <div className="flex items-center gap-1">
+                  {FOCUS_PRESETS.map((p) => (
+                    <button
+                      key={p.minutes}
+                      type="button"
+                      onClick={() => onSelectFocusPreset(p.minutes)}
+                      className={`rounded-lg px-2 py-0.5 font-mono text-[11px] font-bold transition cursor-pointer ${
+                        focusDurationMin === p.minutes
+                          ? "bg-indigo-600 text-white"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      {p.minutes}m
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-3 flex items-baseline justify-between rounded-xl border-[1.5px] border-slate-200 bg-slate-50 px-4 py-3">
+                <div>
+                  <div className="font-mono text-3xl font-extrabold tracking-tight text-slate-900">
+                    {formatCountdown(focusRemaining)}
+                  </div>
+                  <div className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                    {focusRunning
+                      ? "Domain active — stay locked in!"
+                      : focusRemaining === 0
+                        ? "Session complete! Great work."
+                        : "Zero-distraction timed study block"}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onResetFocusTimer}
+                  title="Reset timer"
+                  aria-label="Reset Focus Domain timer"
+                  className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-slate-400 hover:text-slate-900 cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
               <button
                 type="button"
-                onClick={onOpenMistakes}
-                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition hover:border-rose-300 hover:bg-rose-100 cursor-pointer"
+                onClick={onToggleFocusTimer}
+                className={`font-display cel-btn flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-extrabold text-white cursor-pointer ${
+                  focusRunning ? "bg-emerald-600" : "bg-indigo-600"
+                }`}
               >
-                Fix {progress.mistakes.length} mistake{progress.mistakes.length > 1 ? "s" : ""}
-                <ArrowRight className="h-3.5 w-3.5" />
+                {focusRunning ? (
+                  <>
+                    <Pause className="h-4 w-4" /> Pause Focus Domain
+                  </>
+                ) : (
+                  <>
+                    <Zap className="h-4 w-4 fill-amber-300 text-amber-300" /> Enter Focus Domain (
+                    {focusDurationMin}m)
+                  </>
+                )}
               </button>
-            )}
-            <button
-              type="button"
-              onClick={onStartSelected}
-              className="font-display inline-flex items-center gap-1.5 rounded-xl border-b-[3px] border-blue-800 bg-blue-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-blue-500 active:translate-y-[1px] cursor-pointer"
-            >
-              <Play className="h-3.5 w-3.5 fill-white" />
-              Jump into {selectedSubject.short}
-            </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={loadingQuiz}
+                  onClick={onDailyQuest}
+                  className="cel-btn-sm flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-extrabold text-slate-950 cursor-pointer"
+                >
+                  {loadingQuiz ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Play className="h-3.5 w-3.5 fill-slate-950" />
+                  )}
+                  Daily 5-Q Quest
+                </button>
+
+                {progress.mistakes.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={onOpenMistakes}
+                    className="cel-btn-sm flex items-center justify-center gap-1 rounded-xl bg-rose-50 px-3 py-2 text-xs font-extrabold text-rose-700 cursor-pointer"
+                  >
+                    Fix {progress.mistakes.length} Mistakes
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onOpenMock}
+                    className="cel-btn-sm flex items-center justify-center gap-1 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-slate-900 cursor-pointer"
+                  >
+                    <Timer className="h-3.5 w-3.5 text-indigo-600" /> Mock Paper
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* 16 Colorful Tactile Subject Cards */}
+        {/* Campus Subjects Grid with Collectible A+ Mastery Stars */}
         <section>
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 className="font-display text-lg font-extrabold text-slate-900">
-              Choose a Subject
-            </h2>
-            <span className="text-xs font-semibold text-slate-400">
-              {subjects.length} KSSM subjects · Math &amp; Science F1–F5
-            </span>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="font-display text-2xl font-extrabold text-slate-900">
+                SPM Subjects &amp; A+ Stars
+              </h1>
+              <p className="text-xs font-semibold text-slate-500">
+                Select any subject to open chapters, quizzes, essays &amp; notes. Earn 3 gold stars
+                per subject for A+ Mastery.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {STREAM_TABS.map((t) => {
+                const active = streamFilter === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setStreamFilter(t.id)}
+                    className={`rounded-xl border-[1.5px] px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
+                      active
+                        ? "border-slate-900 bg-slate-900 text-white"
+                        : "border-slate-200 bg-white text-slate-600 hover:border-indigo-400 hover:text-indigo-700"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
           <div
-            className={`grid grid-cols-2 gap-3 ${
+            className={`grid grid-cols-2 gap-3.5 ${
               compactGrid ? "sm:grid-cols-3" : "sm:grid-cols-3 lg:grid-cols-4"
             }`}
           >
-            {subjects.map((s) => {
-              const selected = s.slug === selectedSubject.slug;
+            {visibleSubjects.map((s) => {
+              const theme = getSubjectTheme(s.slug);
               const isFullSpan = s.forms.length === 5;
               const span = isFullSpan ? "F1–F5" : "F4–F5";
-              const m = subjectMastery(s.slug);
+              const st = getSubjectStars(s.slug, chapterStats);
+              const isMastered = st.stars === 3;
+
               return (
                 <button
                   key={s.slug}
                   type="button"
-                  onClick={() => onSelectSubjectTile(s.slug)}
-                  style={{
-                    borderColor: selected ? s.accent : undefined,
-                    boxShadow: selected ? `0 3px 0 ${s.accent}` : undefined,
-                    backgroundColor: selected ? s.tint : "#ffffff",
-                  }}
-                  className={`group flex min-h-[104px] flex-col justify-between rounded-2xl border-2 p-3.5 text-left transition hover:-translate-y-0.5 active:translate-y-0 cursor-pointer ${
-                    selected
-                      ? ""
-                      : "border-slate-200/90 shadow-[0_3px_0_#e2e8f0] hover:border-slate-300"
+                  onClick={() => onOpenSubjectStudio(s.slug)}
+                  className={`campus-card-interactive group flex min-h-[126px] flex-col justify-between rounded-2xl bg-white p-4 text-left cursor-pointer ${
+                    isMastered ? "!border-emerald-400 bg-emerald-50/25" : ""
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span
-                      className="grid h-9 w-9 flex-none place-items-center rounded-xl border transition group-hover:scale-105"
+                      className="grid h-10 w-10 flex-none place-items-center rounded-xl border-[1.5px] transition group-hover:scale-105"
                       style={{
-                        backgroundColor: selected ? "#ffffff" : s.tint,
-                        borderColor: `${s.accent}35`,
-                        color: s.accent,
+                        backgroundColor: s.tint,
+                        borderColor: `${theme.spine}45`,
+                        color: theme.spine,
                       }}
                     >
-                      <SubjectIcon slug={s.slug} className="h-4.5 w-4.5" />
+                      <SubjectIcon slug={s.slug} className="h-5 w-5" />
                     </span>
-                    <span
-                      className={`font-mono rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
-                        isFullSpan
-                          ? "bg-blue-50 text-blue-700"
-                          : "bg-slate-100 text-slate-500"
-                      }`}
-                    >
-                      {span}
-                    </span>
+
+                    <div className="flex flex-col items-end gap-1">
+                      <span
+                        className={`font-mono rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
+                          isFullSpan
+                            ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200"
+                            : "bg-slate-100 text-slate-500"
+                        }`}
+                      >
+                        {span}
+                      </span>
+                      {/* Collectible 3-Star Academy Mastery Tracker */}
+                      <div
+                        className="flex items-center gap-0.5"
+                        aria-label={`${st.stars} of 3 A+ mastery stars`}
+                      >
+                        {[1, 2, 3].map((idx) => (
+                          <Star
+                            key={idx}
+                            className={`h-3.5 w-3.5 ${
+                              idx <= st.stars
+                                ? "fill-amber-400 text-amber-500"
+                                : "fill-slate-100 text-slate-300"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="mt-2.5">
-                    <div className="font-display truncate text-[14.5px] font-extrabold text-slate-900">
-                      {s.short}
+                  <div className="mt-3">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-display truncate text-[15px] font-extrabold text-slate-900 group-hover:text-indigo-700">
+                        {s.short}
+                      </span>
+                      {isMastered && (
+                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9.5px] font-extrabold text-emerald-800">
+                          A+
+                        </span>
+                      )}
                     </div>
-                    {m.answered > 0 ? (
+
+                    {st.answered > 0 ? (
                       <div className="mt-1.5">
-                        <div className="flex items-center justify-between text-[10.5px] font-bold text-slate-500">
+                        <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
                           <span>{s.counts.chapters} ch</span>
-                          <span className="font-mono" style={{ color: s.accent }}>
-                            {m.pct}%
+                          <span
+                            className={`font-mono ${
+                              isMastered ? "text-emerald-600" : "text-indigo-600"
+                            }`}
+                          >
+                            {st.pct}%
                           </span>
                         </div>
-                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                           <div
                             className="h-full rounded-full transition-all"
-                            style={{ width: `${m.pct}%`, backgroundColor: s.accent }}
+                            style={{
+                              width: `${st.pct}%`,
+                              backgroundColor: isMastered ? "#10B981" : "#4F46E5",
+                            }}
                           />
                         </div>
                       </div>
                     ) : (
-                      <div className="mt-0.5 flex items-center justify-between text-[11.5px] font-medium text-slate-500">
+                      <div className="mt-1 flex items-center justify-between text-xs font-semibold text-slate-400">
                         <span>{s.counts.chapters} chapters</span>
-                        <ArrowRight
-                          className="h-3.5 w-3.5 opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100"
-                          style={{ color: s.accent }}
-                        />
+                        <ArrowRight className="h-3.5 w-3.5 text-indigo-500 opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
                       </div>
                     )}
                   </div>
@@ -394,47 +703,46 @@ export function PracticeView({
           </div>
         </section>
 
-        {/* 4 Energetic 1-Tap Quick Sprints */}
+        {/* Quick 5-Question Sprints */}
         <section>
-          <div className="mb-2.5 flex items-center gap-1.5">
-            <Zap className="h-4 w-4 fill-amber-400 text-amber-500" />
-            <h2 className="font-display text-base font-extrabold text-slate-900">
-              Quick 5-Question Sprints
+          <div className="mb-3 flex items-center gap-2">
+            <Flame className="h-4 w-4 fill-amber-400 text-amber-500" />
+            <h2 className="font-display text-lg font-extrabold text-slate-900">
+              Quick Training Sprints
             </h2>
           </div>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {QUICK_STARTS.map((qs) => {
-              const meta = subjBySlug.get(qs.slug);
-              const accent = meta?.accent || "#2563eb";
-              const tint = meta?.tint || "#eff6ff";
+              const theme = getSubjectTheme(qs.slug);
+              const meta = subjects.find((s) => s.slug === qs.slug);
               return (
                 <button
                   key={qs.title}
                   type="button"
                   onClick={() => onQuickStart(qs.slug, qs.form, qs.chapter)}
-                  className="group flex items-center justify-between gap-3 rounded-2xl border-2 border-slate-200/90 bg-white px-4 py-3 text-left shadow-[0_3px_0_#e2e8f0] transition hover:-translate-y-0.5 hover:border-blue-300 active:translate-y-0 cursor-pointer"
+                  className="campus-card-interactive group flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3.5 text-left cursor-pointer"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <span
-                      className="grid h-10 w-10 flex-none place-items-center rounded-xl border"
+                      className="grid h-10 w-10 flex-none place-items-center rounded-xl border-[1.5px]"
                       style={{
-                        backgroundColor: tint,
-                        borderColor: `${accent}35`,
-                        color: accent,
+                        backgroundColor: meta?.tint || "#EEF2FF",
+                        borderColor: `${theme.spine}45`,
+                        color: theme.spine,
                       }}
                     >
                       <SubjectIcon slug={qs.slug} className="h-5 w-5" />
                     </span>
                     <div className="min-w-0">
-                      <div className="font-display truncate text-sm font-extrabold text-slate-900 group-hover:text-blue-700">
+                      <div className="font-display truncate text-sm font-extrabold text-slate-900 group-hover:text-indigo-700">
                         {qs.title}
                       </div>
                       <div className="mt-0.5 text-xs font-semibold text-slate-500">
-                        {qs.form} · 5 MCQs · +50 XP
+                        {qs.form} · 5 MCQs · +5,000 Bounty PT
                       </div>
                     </div>
                   </div>
-                  <span className="grid h-8 w-8 flex-none place-items-center rounded-full bg-slate-100 text-slate-600 transition group-hover:bg-blue-600 group-hover:text-white">
+                  <span className="grid h-8 w-8 flex-none place-items-center rounded-xl bg-indigo-50 text-indigo-600 transition group-hover:bg-indigo-600 group-hover:text-white">
                     <Play className="h-3.5 w-3.5 fill-current" />
                   </span>
                 </button>
@@ -446,8 +754,385 @@ export function PracticeView({
     );
   }
 
-  // ---------- ACTIVE MCQ QUIZ ----------
-  if (session.kind === "mcq" && session.questions) {
+  // =========================================================================
+  // 2. SUBJECT CHAPTER PICKER (Transition Gate Into Minimalist Quiz / Notes)
+  // =========================================================================
+  if (!session && subjectStudioOpen) {
+    const theme = getSubjectTheme(selectedSubject.slug);
+    const chapters = selectedSubject.chapters[form] || [];
+    const st = getSubjectStars(selectedSubject.slug, chapterStats);
+    const hasFilterActive =
+      difficulty !== "All" || source === "textbook" || Boolean(topic.trim());
+
+    return (
+      <div className="space-y-6 animate-rise">
+        <section className="campus-card rounded-2xl bg-white p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <span
+                className="grid h-12 w-12 flex-none place-items-center rounded-2xl border-[1.5px]"
+                style={{
+                  backgroundColor: selectedSubject.tint,
+                  borderColor: `${theme.spine}45`,
+                  color: theme.spine,
+                }}
+              >
+                <SubjectIcon slug={selectedSubject.slug} className="h-6 w-6" />
+              </span>
+              <div>
+                <button
+                  type="button"
+                  onClick={onCloseSubjectStudio}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-indigo-700 cursor-pointer"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" /> Back to Campus
+                </button>
+                <h1 className="font-display mt-1 text-2xl font-extrabold text-slate-900">
+                  {selectedSubject.name}
+                </h1>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
+                  <span>
+                    {chapters.length} chapters in {form}
+                  </span>
+                  <span>·</span>
+                  <span>{selectedSubject.language}</span>
+                  {selectedSubject.papers.objective === null && (
+                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-700">
+                      Written-only ({selectedSubject.papers.written}) · MCQs are extra drill
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2">
+              <div className="flex items-center gap-0.5">
+                {[1, 2, 3].map((idx) => (
+                  <Star
+                    key={idx}
+                    className={`h-4 w-4 ${
+                      idx <= st.stars
+                        ? "fill-amber-400 text-amber-500"
+                        : "fill-white text-amber-200"
+                    }`}
+                  />
+                ))}
+              </div>
+              <span className="font-mono text-xs font-extrabold text-amber-900">
+                {st.answered > 0 ? `${st.pct}%` : "0/3 Stars"}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {selectedSubject.forms.map((f) => {
+                const active = f === form;
+                return (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => onFormChange(f)}
+                    className={`rounded-xl border-[1.5px] px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
+                      active
+                        ? "border-indigo-600 bg-indigo-600 text-white"
+                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
+                    }`}
+                  >
+                    {f}
+                  </button>
+                );
+              })}
+
+              <div className="ml-1 flex items-center rounded-xl border-[1.5px] border-slate-200 bg-slate-50 p-0.5">
+                {COUNTS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => onCountChange(c)}
+                    className={`rounded-lg px-2.5 py-1 font-mono text-xs font-bold transition cursor-pointer ${
+                      count === c ? "bg-slate-900 text-white" : "text-slate-500 hover:text-slate-900"
+                    }`}
+                  >
+                    {c}Q
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={loadingQuiz || generatingAi}
+                onClick={() => onStartChapterMcq("")}
+                className="font-display cel-btn-sm inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-extrabold text-white cursor-pointer"
+              >
+                {loadingQuiz ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Play className="h-3.5 w-3.5 fill-white" />
+                )}
+                Start {count} Mixed MCQs
+              </button>
+
+              <button
+                type="button"
+                disabled={loadingQuiz || generatingAi}
+                onClick={() => onGenerateFreshAi("")}
+                className="inline-flex items-center gap-1.5 rounded-xl border-[1.5px] border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-extrabold text-emerald-800 transition hover:bg-emerald-100 cursor-pointer"
+              >
+                {generatingAi ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                {generatingAi ? "Generating..." : "5 Fresh AI Qs"}
+              </button>
+
+              <button
+                type="button"
+                disabled={loadingQuiz || generatingAi}
+                onClick={() => onStartChapterEssay("")}
+                className="inline-flex items-center gap-1.5 rounded-xl border-[1.5px] border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:border-slate-400 cursor-pointer"
+              >
+                <PenLine className="h-3.5 w-3.5" /> Essay
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFiltersOpen((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border-[1.5px] px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                  filtersOpen || hasFilterActive
+                    ? "border-indigo-400 bg-indigo-50 text-indigo-800"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                {hasFilterActive ? "Filters · On" : "PDF & Filters"}
+              </button>
+            </div>
+          </div>
+
+          {filtersOpen && (
+            <div className="mt-4 grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-3">
+              <div>
+                <div className="mb-1.5 text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
+                  Difficulty
+                </div>
+                <div className="grid grid-cols-4 gap-1">
+                  {DIFFICULTIES.map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => onDifficultyChange(d)}
+                      className={`rounded-lg border py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                        difficulty === d
+                          ? "border-indigo-600 bg-indigo-600 text-white"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300"
+                      }`}
+                    >
+                      {d}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="studio-subtopic"
+                  className="mb-1.5 block text-[11px] font-extrabold tracking-wider text-slate-500 uppercase"
+                >
+                  Subtopic Keyword
+                </label>
+                <input
+                  id="studio-subtopic"
+                  type="text"
+                  maxLength={150}
+                  value={topic}
+                  onChange={(e) => onTopicChange(e.target.value)}
+                  placeholder="e.g. Newton's Law, Rumusan"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
+                  <span>DELIMa Textbook PDF</span>
+                  {pdfMeta && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onPdfLoaded(null, null, 1, 10);
+                        onSourceChange("syllabus");
+                      }}
+                      className="text-[11px] font-bold text-rose-600 underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                {!pdfMeta ? (
+                  <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-indigo-400">
+                    {pdfReading ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5 text-indigo-600" />
+                    )}
+                    <span>{pdfReading ? "Reading PDF..." : "Upload Textbook PDF"}</span>
+                    <input
+                      type="file"
+                      accept="application/pdf"
+                      onChange={handlePdfUpload}
+                      className="hidden"
+                    />
+                  </label>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-1.5 truncate text-xs font-bold text-slate-900">
+                      <FileText className="h-3.5 w-3.5 flex-none text-indigo-600" />
+                      <span className="truncate">{pdfMeta.name}</span>
+                    </div>
+                    {pdfMeta.sections.length > 0 && (
+                      <select
+                        aria-label="Chapter in PDF"
+                        value={selectedSection}
+                        onChange={(e) => {
+                          const idx = Number(e.target.value);
+                          setSelectedSection(idx);
+                          if (idx > 0) {
+                            const sec = pdfMeta.sections[idx - 1];
+                            if (sec) onPageRangeChange(sec.start, sec.end);
+                          }
+                        }}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs"
+                      >
+                        <option value={0}>Custom page range</option>
+                        {pdfMeta.sections.map((sec, i) => (
+                          <option key={i} value={i + 1}>
+                            {sec.title} (p. {sec.start}–{sec.end})
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <span className="font-bold text-slate-500">p.</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={pdfMeta.numPages}
+                        value={pageFrom}
+                        onChange={(e) =>
+                          onPageRangeChange(Math.max(1, Number(e.target.value) || 1), pageTo)
+                        }
+                        className="w-16 rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono font-bold"
+                      />
+                      <span>–</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={pdfMeta.numPages}
+                        value={pageTo}
+                        onChange={(e) =>
+                          onPageRangeChange(
+                            pageFrom,
+                            Math.min(
+                              pdfMeta.numPages,
+                              Math.max(1, Number(e.target.value) || 1)
+                            )
+                          )
+                        }
+                        className="w-16 rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono font-bold"
+                      />
+                    </div>
+                  </div>
+                )}
+                {pdfError && <p className="mt-1 text-xs font-semibold text-rose-600">{pdfError}</p>}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Chapter List */}
+        <section>
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="font-display text-lg font-extrabold text-slate-900">
+              {form} Chapters ({chapters.length})
+            </h2>
+            <span className="text-xs font-semibold text-slate-400">
+              Choose Quiz, Essay, or clean Notes
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {chapters.map((ch, idx) => {
+              const stat = chapterStats[chapterStatKey(selectedSubject.slug, form, ch)];
+              const pct =
+                stat && stat.answered > 0 ? Math.round((stat.correct / stat.answered) * 100) : null;
+              return (
+                <div
+                  key={ch}
+                  className="campus-card-interactive flex flex-col justify-between gap-3 rounded-2xl bg-white p-4"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      <span className="font-mono mt-0.5 grid h-6 w-6 flex-none place-items-center rounded-md bg-slate-100 text-[11px] font-bold text-slate-600">
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                      <h3 className="text-[14.5px] font-bold leading-snug text-slate-900">{ch}</h3>
+                    </div>
+                    {pct !== null && (
+                      <span
+                        className={`font-mono flex-none rounded-md px-2 py-0.5 text-[11px] font-extrabold ${
+                          pct >= 80
+                            ? "bg-emerald-50 text-emerald-700"
+                            : pct >= 50
+                              ? "bg-amber-50 text-amber-700"
+                              : "bg-rose-50 text-rose-700"
+                        }`}
+                      >
+                        {pct}%
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pl-8">
+                    <button
+                      type="button"
+                      disabled={loadingQuiz}
+                      onClick={() => onStartChapterMcq(ch, count)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-indigo-700 cursor-pointer"
+                    >
+                      <Play className="h-3 w-3 fill-white" /> Quiz ({count})
+                    </button>
+                    <button
+                      type="button"
+                      disabled={loadingQuiz}
+                      onClick={() => onStartChapterEssay(ch)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:border-slate-400 cursor-pointer"
+                    >
+                      <PenLine className="h-3 w-3" /> Essay
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenNotesFor(selectedSubject.slug, form, ch)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:border-slate-400 cursor-pointer"
+                    >
+                      <BookOpen className="h-3 w-3" /> Notes
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // 3. STRICT MINIMALIST ZONE: OBJECTIVE MCQ QUIZ (Zero Distraction)
+  // =========================================================================
+  if (session?.kind === "mcq" && session.questions) {
     const qs = session.questions;
     const answeredCount = Object.keys(answers).length;
     const correctCount = qs.reduce((acc, q, i) => acc + (answers[i] === q.answer ? 1 : 0), 0);
@@ -455,121 +1140,93 @@ export function PracticeView({
     const allDone = answeredCount === qs.length && qs.length > 0;
     const scorePct = qs.length > 0 ? Math.round((correctCount / qs.length) * 100) : 0;
     const missedQs = qs.filter((q, i) => answers[i] && answers[i] !== q.answer);
-    const objLabel = session.subject.papers.objective || "Extra drill";
+    const objLabel = session.subject.papers.objective || "Extra practice";
 
     return (
-      <div className="space-y-4 animate-rise">
-        {/* Consolidated Energetic Session Header */}
-        <div
-          className="overflow-hidden rounded-2xl border-2 border-slate-200/90 bg-white shadow-[0_3px_0_#e2e8f0]"
-          style={{ borderTopWidth: 4, borderTopColor: session.subject.accent }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <span
-                className="hidden h-11 w-11 flex-none place-items-center rounded-xl border sm:grid"
-                style={{
-                  backgroundColor: session.subject.tint,
-                  borderColor: `${session.subject.accent}35`,
-                  color: session.subject.accent,
-                }}
-              >
-                <SubjectIcon slug={session.subject.slug} className="h-5 w-5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-500">
-                  <button
-                    type="button"
-                    onClick={onBackHome}
-                    className="inline-flex items-center gap-1 text-slate-500 hover:text-blue-700 cursor-pointer"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5" /> Subjects
-                  </button>
-                  <span className="text-slate-300">/</span>
-                  <span style={{ color: session.subject.accent }} className="font-bold">
-                    {session.subject.short}
-                  </span>
-                  <span>·</span>
-                  <span>{session.form}</span>
-                  <span>·</span>
-                  <span>{objLabel}</span>
-                  {session.aiGenerated && (
-                    <span className="rounded-md bg-teal-50 px-1.5 py-0.5 text-[11px] font-bold text-teal-700">
-                      AI Set
-                    </span>
-                  )}
-                  {session.bookLabel && (
-                    <span className="truncate rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] font-bold text-blue-700">
-                      {session.bookLabel}
-                    </span>
-                  )}
-                </div>
-                <h2 className="font-display mt-0.5 text-lg font-extrabold text-slate-900">
-                  {session.retryMode ? "Retry Missed Questions" : session.chapter || "Mixed Chapters"}
-                </h2>
+      <div className="mx-auto max-w-[740px] space-y-5 animate-rise">
+        {/* Minimalist Academic Header */}
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                <button
+                  type="button"
+                  onClick={onBackToStudio}
+                  className="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" /> {session.subject.short}
+                </button>
+                <span className="text-slate-300">/</span>
+                <span>{session.form}</span>
+                <span>·</span>
+                <span>{objLabel}</span>
+                {session.aiGenerated && <span>· AI Generated</span>}
+                {session.bookLabel && <span className="truncate">· {session.bookLabel}</span>}
               </div>
+              <h1 className="mt-1 text-lg font-bold tracking-tight text-slate-900">
+                {session.retryMode ? "Retry Missed Questions" : session.chapter || "Mixed Chapters"}
+              </h1>
             </div>
 
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5">
-              <span className="font-display text-lg font-extrabold text-slate-900">
-                {correctCount}/{qs.length}
-              </span>
-              <span className="text-[11px] font-bold text-slate-500">correct</span>
+            <div className="text-right">
+              <div className="font-mono text-sm font-semibold text-slate-900">
+                {correctCount} / {qs.length}
+              </div>
+              <div className="text-[11px] text-slate-500">
+                {answeredCount} of {qs.length} answered
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5">
-            <div className="flex flex-wrap gap-1.5">
+          <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-2">
+            <div className="flex flex-wrap gap-1">
               {qs.map((q, i) => {
                 const ch = answers[i];
                 const cls = !ch
                   ? "border-slate-200 bg-white text-slate-500"
                   : ch === q.answer
-                    ? "border-emerald-400 bg-emerald-500 text-white"
-                    : "border-rose-400 bg-rose-500 text-white";
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                    : "border-rose-300 bg-rose-50 text-rose-700";
                 return (
                   <span
                     key={q.id}
-                    className={`grid h-6 w-6 place-items-center rounded-md border font-mono text-[11px] font-bold ${cls}`}
+                    className={`grid h-6 w-6 place-items-center rounded border font-mono text-[11px] font-medium ${cls}`}
                   >
                     {!ch ? i + 1 : ch === q.answer ? "✓" : "✗"}
                   </span>
                 );
               })}
             </div>
-            <span className="font-mono text-xs font-bold text-slate-500">{pctDone}% done</span>
+            <span className="font-mono text-xs text-slate-500">{pctDone}%</span>
           </div>
-          <div className="h-1.5 w-full bg-slate-100">
+          <div className="h-[2px] w-full bg-slate-100">
             <div
-              className="h-full bg-emerald-500 transition-all duration-300"
+              className="h-full bg-slate-900 transition-all duration-300"
               style={{ width: `${pctDone}%` }}
             />
           </div>
         </div>
 
-        {/* Optional Formula Cheat Sheet */}
+        {/* Optional Formula Reference */}
         {session.cheatNote && (
-          <div className="rounded-2xl border-2 border-slate-200/90 bg-white">
+          <div className="rounded-xl border border-slate-200 bg-white">
             <button
               type="button"
               onClick={() => setCheatOpen((v) => !v)}
-              className="flex w-full items-center justify-between px-4 py-3 text-xs font-bold text-slate-700 hover:text-blue-700 cursor-pointer"
+              className="flex w-full items-center justify-between px-5 py-3 text-xs font-semibold text-slate-700 hover:text-slate-900 cursor-pointer"
             >
-              <span className="inline-flex items-center gap-2">
-                <BookOpen className="h-4 w-4 text-blue-600" />
-                Quick Formula &amp; Key Points Sheet
-              </span>
+              <span>Formula &amp; Reference Sheet</span>
               {cheatOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
             {cheatOpen && (
-              <div className="border-t border-slate-100 p-4">
-                <NoteCard note={session.cheatNote} accent={session.subject.accent} />
+              <div className="border-t border-slate-100 p-5">
+                <NoteCard note={session.cheatNote} />
               </div>
             )}
           </div>
         )}
 
-        {/* Tactile Question Cards */}
+        {/* Clean High-Contrast Question Papers */}
         {qs.map((q, i) => {
           const chosen = answers[i];
           const isRight = chosen === q.answer;
@@ -580,29 +1237,21 @@ export function PracticeView({
             : ["Explain simply", "Why is my choice wrong?", "Give another example"];
 
           const metaParts = [
-            !session.chapter && q.chapter ? shortChapter(q.chapter, 42) : null,
+            !session.chapter && q.chapter ? shortChapter(q.chapter, 44) : null,
             q.difficulty || null,
             q.level || null,
             q.source_pages?.length ? pagesText(q.source_pages) : null,
           ].filter(Boolean);
 
           return (
-            <article
-              key={q.id}
-              className="rounded-2xl border-2 border-slate-200/90 bg-white p-5 shadow-[0_3px_0_#e2e8f0] animate-rise"
-            >
+            <article key={q.id} className="rounded-xl border border-slate-200 bg-white p-6">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span
-                    className="font-display rounded-lg px-2.5 py-0.5 text-xs font-extrabold text-white"
-                    style={{ backgroundColor: session.subject.accent }}
-                  >
+                <div className="flex min-w-0 items-center gap-2 text-xs text-slate-500">
+                  <span className="font-mono rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-800">
                     Q{i + 1}
                   </span>
                   {metaParts.length > 0 && (
-                    <span className="truncate text-xs font-semibold text-slate-500">
-                      {metaParts.join(" · ")}
-                    </span>
+                    <span className="truncate">{metaParts.join(" · ")}</span>
                   )}
                 </div>
                 {onAskChatbot && (
@@ -617,19 +1266,18 @@ export function PracticeView({
                         isAnswered: Boolean(chosen),
                       })
                     }
-                    className="inline-flex flex-none items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-bold text-teal-700 transition hover:bg-teal-100 cursor-pointer"
+                    className="inline-flex flex-none items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
                   >
-                    <MessageSquare className="h-3.5 w-3.5" />
-                    Ask AI
+                    <MessageSquare className="h-3.5 w-3.5" /> Ask AI
                   </button>
                 )}
               </div>
 
-              <div className="mt-3 whitespace-pre-wrap text-[16px] font-semibold leading-relaxed text-slate-900">
+              <div className="mt-4 whitespace-pre-wrap text-[16px] font-medium leading-[1.68] text-slate-900">
                 {q.question}
               </div>
 
-              <div className="mt-4 space-y-2.5">
+              <div className="mt-5 space-y-2">
                 {LETTERS.map((letter) => {
                   const text = q.options[letter];
                   if (!chosen) {
@@ -638,12 +1286,12 @@ export function PracticeView({
                         key={letter}
                         type="button"
                         onClick={() => onAnswerMcq(i, letter)}
-                        className="group flex w-full items-start gap-3 rounded-xl border-2 border-slate-200 border-b-[3px] bg-white px-3.5 py-3 text-left transition hover:border-blue-400 hover:bg-blue-50/40 active:translate-y-[1px] active:border-b-2 cursor-pointer"
+                        className="group flex w-full items-start gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 text-left transition hover:border-slate-400 hover:bg-slate-50/70 cursor-pointer"
                       >
-                        <span className="font-mono mt-0.5 grid h-7 w-7 flex-none place-items-center rounded-lg border-2 border-slate-200 bg-slate-50 text-xs font-extrabold text-slate-600 transition group-hover:border-blue-600 group-hover:bg-blue-600 group-hover:text-white">
+                        <span className="font-mono mt-0.5 grid h-6 w-6 flex-none place-items-center rounded border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 transition group-hover:border-slate-900 group-hover:bg-slate-900 group-hover:text-white">
                           {letter}
                         </span>
-                        <span className="pt-0.5 whitespace-pre-wrap text-[15px] font-medium text-slate-800">
+                        <span className="pt-0.5 whitespace-pre-wrap text-[15px] leading-relaxed text-slate-800">
                           {text}
                         </span>
                       </button>
@@ -653,27 +1301,27 @@ export function PracticeView({
                   const isAns = letter === q.answer;
                   const isPicked = letter === chosen;
                   const rowCls = isAns
-                    ? "border-emerald-500 bg-emerald-50 text-emerald-950 animate-pop"
+                    ? "border-emerald-500 bg-emerald-50/60 text-slate-900"
                     : isPicked
-                      ? "border-rose-400 bg-rose-50 text-rose-950"
-                      : "border-slate-200/70 bg-slate-50/50 text-slate-400";
+                      ? "border-rose-400 bg-rose-50/60 text-slate-900"
+                      : "border-slate-100 bg-slate-50/40 text-slate-400";
                   const badgeCls = isAns
-                    ? "bg-emerald-500 text-white"
+                    ? "bg-emerald-600 text-white"
                     : isPicked
-                      ? "bg-rose-500 text-white"
-                      : "bg-slate-200/80 text-slate-500";
+                      ? "bg-rose-600 text-white"
+                      : "bg-slate-200 text-slate-500";
 
                   return (
                     <div
                       key={letter}
-                      className={`flex items-start gap-3 rounded-xl border-2 px-3.5 py-3 ${rowCls}`}
+                      className={`flex items-start gap-3 rounded-lg border px-4 py-3 ${rowCls}`}
                     >
                       <span
-                        className={`font-mono mt-0.5 grid h-7 w-7 flex-none place-items-center rounded-lg text-xs font-extrabold ${badgeCls}`}
+                        className={`font-mono mt-0.5 grid h-6 w-6 flex-none place-items-center rounded text-xs font-semibold ${badgeCls}`}
                       >
                         {letter}
                       </span>
-                      <span className="pt-0.5 whitespace-pre-wrap text-[15px] font-medium">
+                      <span className="pt-0.5 whitespace-pre-wrap text-[15px] leading-relaxed">
                         {text}
                         {isAns ? " ✓" : isPicked ? " ✗" : ""}
                       </span>
@@ -684,40 +1332,25 @@ export function PracticeView({
 
               {chosen && (
                 <div
-                  className={`mt-4 rounded-xl border-2 p-4 text-sm leading-relaxed animate-pop ${
+                  className={`mt-4 rounded-lg border border-l-[3px] p-4 text-sm leading-relaxed ${
                     isRight
-                      ? "border-emerald-200 bg-emerald-50/70 text-slate-800"
-                      : "border-amber-200 bg-amber-50/70 text-slate-800"
+                      ? "border-emerald-200 border-l-emerald-600 bg-emerald-50/35"
+                      : "border-rose-200 border-l-rose-500 bg-rose-50/35"
                   }`}
                 >
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <div
-                      className={`inline-flex items-center gap-1.5 text-sm font-extrabold ${
-                        isRight ? "text-emerald-700" : "text-amber-800"
-                      }`}
-                    >
-                      {isRight ? (
-                        <>
-                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                          Mantap! Correct
-                        </>
-                      ) : (
-                        <>
-                          <Lightbulb className="h-4 w-4 text-amber-600" />
-                          Not quite — answer is {q.answer}
-                        </>
-                      )}
-                    </div>
-                    {isRight && (
-                      <span className="font-mono rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                        +10 XP
-                      </span>
-                    )}
+                  <div
+                    className={`mb-1 text-xs font-semibold tracking-wide uppercase ${
+                      isRight ? "text-emerald-700" : "text-rose-700"
+                    }`}
+                  >
+                    {isRight ? "Correct" : `Correct answer: ${q.answer}`}
                   </div>
-                  <p className="whitespace-pre-wrap text-[14px] text-slate-700">{q.explanation}</p>
+                  <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-slate-700">
+                    {q.explanation}
+                  </p>
                   {q.textbook_point && (
-                    <div className="mt-2 rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs text-slate-700">
-                      <strong className="font-bold text-blue-700">
+                    <div className="mt-2.5 rounded border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
+                      <strong className="font-semibold text-slate-800">
                         Textbook ({pagesText(q.source_pages)}):
                       </strong>{" "}
                       {q.textbook_point}
@@ -729,14 +1362,14 @@ export function PracticeView({
                       <button
                         type="button"
                         onClick={() => void sendTutorMessage(i, q, chosen)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-xs font-bold text-teal-700 transition hover:bg-teal-50 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-400 hover:text-slate-900 cursor-pointer"
                       >
-                        <Sparkles className="h-3.5 w-3.5" />
-                        {isRight ? "Explain deeper" : "Step-by-step AI Tutor"}
+                        <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+                        {isRight ? "Explain further" : "Step-by-step explanation"}
                       </button>
                     ) : (
-                      <div className="mt-2 space-y-2.5 rounded-xl border border-slate-200 bg-white p-3.5 text-slate-800">
-                        <div className="text-[11px] font-extrabold tracking-wider text-teal-700 uppercase">
+                      <div className="mt-2 space-y-2.5 rounded-lg border border-slate-200 bg-white p-3.5 text-slate-800">
+                        <div className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
                           AI Tutor
                         </div>
 
@@ -744,9 +1377,9 @@ export function PracticeView({
                           {thread.turns.map((turn, tIdx) => (
                             <div
                               key={tIdx}
-                              className={`rounded-xl px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
+                              className={`rounded-lg px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
                                 turn.role === "user"
-                                  ? "ml-6 bg-blue-600 font-medium text-white"
+                                  ? "ml-6 bg-slate-900 text-white"
                                   : "border border-slate-200 bg-slate-50 text-slate-800"
                               }`}
                             >
@@ -754,7 +1387,7 @@ export function PracticeView({
                             </div>
                           ))}
                           {thread.loading && (
-                            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700">
+                            <div className="inline-flex items-center gap-1.5 text-xs text-slate-500">
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
                               Thinking...
                             </div>
@@ -769,7 +1402,7 @@ export function PracticeView({
                                   key={qp}
                                   type="button"
                                   onClick={() => void sendTutorMessage(i, q, chosen, qp)}
-                                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"
+                                  className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:border-slate-400 hover:text-slate-900 cursor-pointer"
                                 >
                                   {qp}
                                 </button>
@@ -796,12 +1429,12 @@ export function PracticeView({
                                 placeholder={
                                   isBm ? "Tanya soalan susulan..." : "Ask a follow-up..."
                                 }
-                                className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-500"
+                                className="flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-slate-900"
                               />
                               <button
                                 type="submit"
                                 disabled={!thread.draft.trim()}
-                                className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-40 cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-40 cursor-pointer"
                               >
                                 <Send className="h-3 w-3" /> Send
                               </button>
@@ -817,15 +1450,9 @@ export function PracticeView({
           );
         })}
 
-        {/* Upbeat Finish Summary Card */}
+        {/* Clean Completion Summary */}
         {allDone && (
-          <div
-            className="rounded-2xl border-2 border-slate-200/90 bg-white p-6 shadow-[0_3px_0_#e2e8f0] animate-pop"
-            style={{
-              borderTopWidth: 5,
-              borderTopColor: scorePct >= 80 ? "#10b981" : scorePct >= 60 ? "#2563eb" : "#f59e0b",
-            }}
-          >
+          <div className="rounded-xl border border-slate-200 bg-white p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <ScoreRing
@@ -834,79 +1461,73 @@ export function PracticeView({
                   label={`${correctCount}/${qs.length}`}
                 />
                 <div>
-                  <div className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-wider text-emerald-600 uppercase">
-                    <Award className="h-4 w-4" /> Set Complete
+                  <div className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
+                    Session Complete
                   </div>
-                  <h3 className="font-display mt-0.5 text-2xl font-extrabold text-slate-900">
+                  <h3 className="mt-0.5 text-xl font-bold text-slate-900">
                     {scorePct >= 80
-                      ? "Cemerlang! A+ Pace"
+                      ? "Excellent result"
                       : scorePct >= 60
-                        ? "Steady! Good Progress"
-                        : "Nice Try — Review & Retry"}
+                        ? "Good progress"
+                        : "Review and retry"}
                   </h3>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 font-mono text-xs font-bold text-amber-700">
-                      <Zap className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />+
-                      {correctCount * 10 + (scorePct >= 80 ? 25 : 0)} XP
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-slate-500">
+                    <span>
+                      {correctCount}/{qs.length} ({scorePct}%)
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-orange-50 px-2.5 py-1 font-mono text-xs font-bold text-orange-600">
-                      <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" />
-                      Best streak {bestStreak}
+                    {elapsedDone !== null && <span>{formatElapsed(elapsedDone)}</span>}
+                    <span>
+                      +{((correctCount * 10 + (scorePct >= 80 ? 25 : 0)) * 100).toLocaleString()} PT
                     </span>
-                    {elapsedDone !== null && (
-                      <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-bold text-slate-600">
-                        {formatElapsed(elapsedDone)}
-                      </span>
-                    )}
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
               <button
                 type="button"
                 onClick={onLoadAnother}
-                className="font-display flex items-center justify-center gap-1.5 rounded-xl border-b-[3px] border-blue-800 bg-blue-600 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-blue-500 active:translate-y-[1px] cursor-pointer"
+                className="flex items-center justify-center rounded-lg bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 cursor-pointer"
               >
-                Next Set <ArrowRight className="h-3.5 w-3.5" />
+                Next set
               </button>
               <button
                 type="button"
                 disabled={generatingAi}
-                onClick={onGenerateFreshAi}
-                className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-bold text-teal-800 transition hover:bg-teal-100 disabled:opacity-50 cursor-pointer"
+                onClick={() => onGenerateFreshAi()}
+                className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:opacity-50 cursor-pointer"
               >
                 {generatingAi ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Sparkles className="h-3.5 w-3.5 text-teal-600" />
+                  <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
                 )}
-                {generatingAi ? "Generating..." : "5 Fresh AI Qs"}
+                {generatingAi ? "Generating..." : "5 AI questions"}
               </button>
               {missedQs.length > 0 ? (
                 <button
                   type="button"
                   onClick={() => onRetryMissed(missedQs)}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:border-slate-400 cursor-pointer"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" /> Retry {missedQs.length} Missed
+                  <RotateCcw className="h-3.5 w-3.5" /> Retry {missedQs.length}
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={onBackHome}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 transition hover:border-slate-300 cursor-pointer"
+                  className="flex items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:border-slate-400 cursor-pointer"
                 >
-                  All Subjects
+                  Campus Home
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => onOpenNotesFor(session.subject.slug, session.form, session.chapter)}
-                className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 transition hover:border-slate-300 cursor-pointer"
+                className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:border-slate-400 cursor-pointer"
               >
-                <BookOpen className="h-3.5 w-3.5 text-blue-600" /> Open Notes
+                <BookOpen className="h-3.5 w-3.5" /> Notes
               </button>
             </div>
           </div>
@@ -915,80 +1536,58 @@ export function PracticeView({
     );
   }
 
-  // ---------- ACTIVE SUBJECTIVE WORKSPACE ----------
-  if (session.kind === "subjective" && session.subjective) {
+  // =========================================================================
+  // 4. STRICT MINIMALIST ZONE: SUBJECTIVE / ESSAY PAPER (Zero Distraction)
+  // =========================================================================
+  if (session?.kind === "subjective" && session.subjective) {
     const sq = session.subjective;
     const words = draftAnswer.trim() ? draftAnswer.trim().split(/\s+/).length : 0;
 
     return (
-      <div className="space-y-4 animate-rise">
-        <div
-          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-slate-200/90 bg-white p-4 shadow-[0_3px_0_#e2e8f0]"
-          style={{ borderTopWidth: 4, borderTopColor: session.subject.accent }}
-        >
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span
-              className="hidden h-11 w-11 flex-none place-items-center rounded-xl border sm:grid"
-              style={{
-                backgroundColor: session.subject.tint,
-                borderColor: `${session.subject.accent}35`,
-                color: session.subject.accent,
-              }}
-            >
-              <SubjectIcon slug={session.subject.slug} className="h-5 w-5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-500">
-                <button
-                  type="button"
-                  onClick={onBackHome}
-                  className="inline-flex items-center gap-1 text-slate-500 hover:text-blue-700 cursor-pointer"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" /> Subjects
-                </button>
-                <span className="text-slate-300">/</span>
-                <span style={{ color: session.subject.accent }} className="font-bold">
-                  {session.subject.short}
-                </span>
-                <span>·</span>
-                <span>{session.form}</span>
-                <span>·</span>
-                <span>{session.subject.papers.written}</span>
-              </div>
-              <h2 className="font-display mt-0.5 text-lg font-extrabold text-slate-900">
-                {sq.chapter}
-              </h2>
+      <div className="mx-auto max-w-[740px] space-y-5 animate-rise">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <button
+                type="button"
+                onClick={onBackToStudio}
+                className="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> {session.subject.short}
+              </button>
+              <span className="text-slate-300">/</span>
+              <span>{session.form}</span>
+              <span>·</span>
+              <span>{session.subject.papers.written}</span>
             </div>
+            <h1 className="mt-1 text-lg font-bold tracking-tight text-slate-900">{sq.chapter}</h1>
           </div>
-          <span className="font-mono rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">
+          <span className="font-mono rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">
             {markResult ? `${markResult.score}/${sq.total_marks} marks` : `${sq.total_marks} marks`}
           </span>
         </div>
 
         {session.cheatNote && (
-          <div className="rounded-2xl border-2 border-slate-200/90 bg-white">
+          <div className="rounded-xl border border-slate-200 bg-white">
             <button
               type="button"
               onClick={() => setCheatOpen((v) => !v)}
-              className="flex w-full items-center justify-between px-4 py-3 text-xs font-bold text-slate-700 hover:text-blue-700 cursor-pointer"
+              className="flex w-full items-center justify-between px-5 py-3 text-xs font-semibold text-slate-700 hover:text-slate-900 cursor-pointer"
             >
-              <span className="inline-flex items-center gap-2">
-                <BookOpen className="h-4 w-4 text-blue-600" />
-                Quick Formula &amp; Key Points Sheet
-              </span>
+              <span>Formula &amp; Reference Sheet</span>
               {cheatOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
             {cheatOpen && (
-              <div className="border-t border-slate-100 p-4">
-                <NoteCard note={session.cheatNote} accent={session.subject.accent} />
+              <div className="border-t border-slate-100 p-5">
+                <NoteCard note={session.cheatNote} />
               </div>
             )}
           </div>
         )}
 
-        <div className="rounded-2xl border-2 border-slate-200/90 bg-white p-5 shadow-[0_3px_0_#e2e8f0]">
+        <div className="rounded-xl border border-slate-200 bg-white p-6">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold tracking-wider text-slate-400 uppercase">
+            <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
               Structured / Essay Question
             </span>
             {onAskChatbot && (
@@ -1002,23 +1601,23 @@ export function PracticeView({
                     isAnswered: Boolean(markResult),
                   })
                 }
-                className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-bold text-teal-700 transition hover:bg-teal-100 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
               >
                 <MessageSquare className="h-3.5 w-3.5" /> Ask AI
               </button>
             )}
           </div>
 
-          <div className="whitespace-pre-wrap text-[16px] font-semibold leading-relaxed text-slate-900">
+          <div className="whitespace-pre-wrap text-[16px] font-medium leading-[1.7] text-slate-900">
             {sq.question}
           </div>
 
           {markResult ? (
             <div className="mt-5">
-              <div className="text-xs font-bold tracking-wider text-slate-400 uppercase">
-                Your Answer
+              <div className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                Your Submitted Answer
               </div>
-              <div className="mt-1.5 space-y-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-800">
+              <div className="mt-1.5 space-y-2.5 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-800">
                 {submittedImage && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -1033,14 +1632,14 @@ export function PracticeView({
           ) : (
             <div className="mt-5">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <label className="text-xs font-bold text-slate-700">Your answer</label>
+                <label className="text-xs font-semibold text-slate-700">Your answer</label>
                 <button
                   type="button"
                   onClick={() => photoInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border-2 border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 transition hover:bg-blue-100 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-400 cursor-pointer"
                 >
                   <Camera className="h-3.5 w-3.5" />
-                  {draftPhoto ? "Replace Photo" : "Snap / Upload Handwritten Work"}
+                  {draftPhoto ? "Replace photo" : "Upload handwritten photo"}
                 </button>
                 <input
                   ref={photoInputRef}
@@ -1062,20 +1661,20 @@ export function PracticeView({
               </div>
 
               {draftPhoto && (
-                <div className="mb-2.5 flex items-center justify-between gap-3 rounded-xl border-2 border-blue-200 bg-blue-50/70 p-2.5">
+                <div className="mb-2.5 flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
                   <div className="flex items-center gap-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={draftPhoto.dataUrl}
                       alt="Handwritten answer preview"
-                      className="h-14 w-14 rounded-lg border border-blue-200 bg-white object-cover"
+                      className="h-14 w-14 rounded-md border border-slate-200 bg-white object-cover"
                     />
                     <div>
-                      <div className="text-xs font-bold text-blue-900">
-                        Handwritten photo ready
+                      <div className="text-xs font-semibold text-slate-800">
+                        Handwritten photo attached
                       </div>
-                      <div className="text-[11px] text-blue-700">
-                        AI will read your working &amp; grade against the KSSM marking scheme.
+                      <div className="text-[11px] text-slate-500">
+                        Will be marked against the KSSM marking scheme.
                       </div>
                     </div>
                   </div>
@@ -1083,7 +1682,7 @@ export function PracticeView({
                     type="button"
                     onClick={() => setDraftPhoto(null)}
                     aria-label="Remove handwritten photo"
-                    className="grid h-7 w-7 place-items-center rounded-lg text-slate-500 hover:bg-white hover:text-rose-600 cursor-pointer"
+                    className="grid h-7 w-7 place-items-center rounded text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -1091,7 +1690,7 @@ export function PracticeView({
               )}
 
               {photoErr && (
-                <div className="mb-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700">
+                <div className="mb-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700">
                   {photoErr}
                 </div>
               )}
@@ -1102,9 +1701,9 @@ export function PracticeView({
                 value={draftAnswer}
                 onChange={(e) => setDraftAnswer(e.target.value)}
                 placeholder={"Label your answer by part:\n(a) ...\n(b) ..."}
-                className="w-full rounded-xl border-2 border-slate-200 bg-slate-50/60 p-3.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-500 focus:bg-white"
+                className="w-full rounded-lg border border-slate-200 bg-white p-3.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900"
               />
-              <div className="mt-1.5 text-xs font-medium text-slate-400">
+              <div className="mt-1.5 text-xs text-slate-400">
                 {words} word{words === 1 ? "" : "s"}
                 {draftPhoto ? " · 1 photo attached" : ""}
               </div>
@@ -1112,21 +1711,21 @@ export function PracticeView({
                 type="button"
                 disabled={grading || (!draftAnswer.trim() && !draftPhoto)}
                 onClick={() => onSubmitSubjective(draftAnswer.trim(), draftPhoto)}
-                className="font-display mt-3 flex w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-blue-800 bg-blue-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-500 active:translate-y-[1px] disabled:opacity-45 cursor-pointer"
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
               >
                 {grading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <Send className="h-4 w-4" />
                 )}
-                {grading ? "Marking against SPM scheme..." : "Submit for Marking"}
+                {grading ? "Marking against SPM scheme..." : "Submit for marking"}
               </button>
             </div>
           )}
         </div>
 
         {markResult && (
-          <div className="space-y-4 rounded-2xl border-2 border-slate-200/90 bg-white p-5 shadow-[0_3px_0_#e2e8f0] animate-pop">
+          <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6">
             <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
               <ScoreRing
                 value={markResult.score}
@@ -1135,22 +1734,21 @@ export function PracticeView({
               />
               <div className="flex-1">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-extrabold tracking-wider text-slate-400 uppercase">
+                  <span className="font-semibold tracking-wider text-slate-400 uppercase">
                     Examiner Feedback
                   </span>
-                  <span className="rounded-md bg-teal-50 px-2 py-0.5 font-bold text-teal-700">
+                  <span className="text-slate-300">·</span>
+                  <span className="font-medium text-indigo-700">
                     {markResult.mode === "ai" ? "AI Examiner" : "Offline Rubric"}
                   </span>
                 </div>
-                <p className="mt-1 text-sm font-medium leading-relaxed text-slate-800">
-                  {markResult.feedback}
-                </p>
+                <p className="mt-1 text-sm leading-relaxed text-slate-800">{markResult.feedback}</p>
                 {markResult.part_scores?.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {markResult.part_scores.map((ps, idx) => (
                       <span
                         key={idx}
-                        className="font-mono rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-bold text-slate-700"
+                        className="font-mono rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700"
                       >
                         {ps}
                       </span>
@@ -1161,11 +1759,11 @@ export function PracticeView({
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border-2 border-emerald-200 bg-emerald-50/60 p-4">
-                <h4 className="text-xs font-extrabold tracking-wider text-emerald-800 uppercase">
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-4">
+                <h4 className="text-xs font-semibold tracking-wider text-emerald-800 uppercase">
                   Points Earned
                 </h4>
-                <ul className="mt-2 list-disc space-y-1 pl-4 text-xs font-medium leading-relaxed text-slate-800">
+                <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate-700">
                   {markResult.points_earned.length > 0 ? (
                     markResult.points_earned.map((p, idx) => <li key={idx}>{p}</li>)
                   ) : (
@@ -1173,26 +1771,26 @@ export function PracticeView({
                   )}
                 </ul>
               </div>
-              <div className="rounded-xl border-2 border-amber-200 bg-amber-50/60 p-4">
-                <h4 className="text-xs font-extrabold tracking-wider text-amber-900 uppercase">
+              <div className="rounded-lg border border-amber-200 bg-amber-50/40 p-4">
+                <h4 className="text-xs font-semibold tracking-wider text-amber-900 uppercase">
                   Points Missed
                 </h4>
-                <ul className="mt-2 list-disc space-y-1 pl-4 text-xs font-medium leading-relaxed text-slate-800">
+                <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate-700">
                   {markResult.points_missed.length > 0 ? (
                     markResult.points_missed.map((p, idx) => <li key={idx}>{p}</li>)
                   ) : (
-                    <li>None — all key points covered!</li>
+                    <li>None — all key points covered.</li>
                   )}
                 </ul>
               </div>
             </div>
 
             <div className="space-y-2">
-              <div className="rounded-xl border border-slate-200 bg-slate-50">
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70">
                 <button
                   type="button"
                   onClick={() => setSchemeOpen((v) => !v)}
-                  className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-bold text-slate-800 cursor-pointer"
+                  className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-semibold text-slate-800 cursor-pointer"
                 >
                   <span>SPM Marking Scheme</span>
                   {schemeOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -1206,11 +1804,11 @@ export function PracticeView({
                 )}
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50">
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70">
                 <button
                   type="button"
                   onClick={() => setModelOpen((v) => !v)}
-                  className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-bold text-slate-800 cursor-pointer"
+                  className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-semibold text-slate-800 cursor-pointer"
                 >
                   <span>Model Answer</span>
                   {modelOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -1232,16 +1830,16 @@ export function PracticeView({
                   setModelOpen(false);
                   onTryAnotherChapterEssay();
                 }}
-                className="font-display flex items-center justify-center rounded-xl border-b-[3px] border-blue-800 bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-500 cursor-pointer"
+                className="flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 cursor-pointer"
               >
-                Try Another Essay
+                Try another essay
               </button>
               <button
                 type="button"
-                onClick={onBackHome}
-                className="flex items-center justify-center rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:border-slate-300 cursor-pointer"
+                onClick={onBackToStudio}
+                className="flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-slate-400 cursor-pointer"
               >
-                All Subjects
+                Back to {session.subject.short}
               </button>
             </div>
           </div>

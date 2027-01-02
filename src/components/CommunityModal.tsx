@@ -230,20 +230,20 @@ export function CommunityModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-2 border-slate-200 bg-white shadow-2xl animate-rise"
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-2 border-slate-900 bg-white shadow-[5px_5px_0_#0F172A] animate-rise"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-amber-50/60 px-5 py-4">
+        <div className="campus-stripes flex items-center justify-between gap-3 border-b border-slate-200 bg-amber-50/70 px-5 py-4">
           <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-500 text-white shadow-[0_2px_0_#d97706]">
+            <span className="cel-btn-sm grid h-9 w-9 place-items-center rounded-xl bg-amber-400 text-slate-950">
               <Trophy className="h-4.5 w-4.5" />
             </span>
             <div>
               <h2 className="font-display text-base font-extrabold text-slate-900">
-                Malaysia SPM Leaderboard &amp; Sync
+                Malaysia SPM Bounty Leaderboard &amp; Sync
               </h2>
               <p className="text-xs font-medium text-slate-500">
-                Compare XP across states and back up progress across devices.
+                Compare SPM Bounty across states and back up progress across devices.
               </p>
             </div>
           </div>
@@ -630,7 +630,7 @@ export function CommunityModal({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="font-display flex w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-blue-800 bg-blue-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-blue-500 active:translate-y-[1px] disabled:opacity-50 cursor-pointer"
+                  className="font-display cel-btn flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-extrabold text-white disabled:opacity-50 cursor-pointer"
                 >
                   {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5" />}
                   {authMode === "signup" ? "Create Account & Sync" : "Sign In & Restore"}
