@@ -6,7 +6,6 @@ import {
   Cloud,
   Loader2,
   LogOut,
-  MapPin,
   RefreshCw,
   Trophy,
   UserCheck,
@@ -64,7 +63,6 @@ export function CommunityModal({
   });
   const [loadingBoard, setLoadingBoard] = useState(false);
 
-  // Auth form state
   const [authMode, setAuthMode] = useState<"signup" | "signin">("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -118,7 +116,7 @@ export function CommunityModal({
     try {
       if (authMode === "signup") {
         if (!displayName.trim()) {
-          setErrorMsg("Please enter a student display name (e.g., Aiman F5).");
+          setErrorMsg("Please enter a display name.");
           return;
         }
         if (password.length < 6) {
@@ -137,9 +135,7 @@ export function CommunityModal({
           return;
         }
         if (res.needsConfirmation) {
-          setStatusMsg(
-            "Account created! Please check your email inbox to confirm your link, then sign in here."
-          );
+          setStatusMsg("Account created. Confirm your email inbox link, then sign in.");
           setAuthMode("signin");
           return;
         }
@@ -152,7 +148,7 @@ export function CommunityModal({
           const merged = await syncUserOnSignIn(res.user.id, progress, meta);
           const prof = await fetchMyProfile(res.user.id);
           onAuthChange(res.user, prof, merged);
-          setStatusMsg("Signed up & synced to Supabase Cloud! You are live on the leaderboard.");
+          setStatusMsg("Account synced to cloud.");
           await loadBoard(stateFilter);
         }
       } else {
@@ -179,7 +175,7 @@ export function CommunityModal({
           const merged = await syncUserOnSignIn(res.user.id, progress, fallbackMeta);
           if (!prof) prof = await fetchMyProfile(res.user.id);
           onAuthChange(res.user, prof, merged);
-          setStatusMsg("Welcome back! Progress synced from Supabase Cloud.");
+          setStatusMsg("Signed in and progress synced.");
           await loadBoard(stateFilter);
         }
       }
@@ -207,7 +203,7 @@ export function CommunityModal({
       }
       await pushUserProgressToCloud(authUser.id, progress, meta);
       onAuthChange(authUser, profile);
-      setStatusMsg("Profile & progress synced to Supabase Cloud!");
+      setStatusMsg("Profile and progress synced.");
       await loadBoard(stateFilter);
     } finally {
       setBusy(false);
@@ -219,180 +215,132 @@ export function CommunityModal({
     try {
       await signOutStudent();
       onAuthChange(null, null);
-      setStatusMsg("Signed out. Your local progress remains saved on this device.");
+      setStatusMsg("Signed out. Local progress remains on this device.");
     } finally {
       setBusy(false);
     }
   }
 
-  const rankBadge = (idx: number) => {
-    if (idx === 0) return "🥇";
-    if (idx === 1) return "🥈";
-    if (idx === 2) return "🥉";
-    return `#${idx + 1}`;
-  };
-
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-xs sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/40 p-3 backdrop-blur-[1px] sm:p-5"
       role="dialog"
       aria-modal="true"
-      aria-label="SPM Leaderboard and Supabase Cloud Sync"
+      aria-label="SPM Leaderboard and Cloud Sync"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xl animate-rise"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#1e1b4b] via-[#312e81] to-[#4338ca] px-5 py-4 text-white">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-2xl border border-white/25 bg-white/15">
-              <Trophy className="h-5 w-5 text-amber-200" />
-            </div>
-            <div>
-              <h2 className="font-display text-lg font-extrabold tracking-tight">
-                SPM Community &amp; Cloud Sync
-              </h2>
-              <p className="text-xs text-indigo-200">
-                Powered by Supabase Postgres · Multi-device sync &amp; Malaysia SPM Leaderboard
-              </p>
-            </div>
+        <div className="flex items-center justify-between gap-3 border-b border-stone-200 px-5 py-4">
+          <div>
+            <h2 className="font-display text-base font-bold text-stone-900">
+              Leaderboard &amp; Cloud Sync
+            </h2>
+            <p className="text-xs text-stone-500">
+              Malaysia SPM rankings and multi-device progress backup.
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close community modal"
-            className="grid h-9 w-9 place-items-center rounded-xl text-indigo-100 transition hover:bg-white/15 hover:text-white cursor-pointer"
+            aria-label="Close modal"
+            className="rounded-lg p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-stone-800 cursor-pointer"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Modal Tabs */}
-        <div className="grid grid-cols-2 gap-1.5 border-b border-slate-200 bg-slate-50 p-2">
+        <div className="grid grid-cols-2 gap-1 border-b border-stone-200 bg-[#FAF9F6] p-1.5">
           <button
             type="button"
             onClick={() => setTab("leaderboard")}
-            className={`flex items-center justify-center gap-2 rounded-xl py-2 text-xs font-extrabold transition cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
               tab === "leaderboard"
-                ? "bg-white text-indigo-700 shadow-xs ring-1 ring-slate-200"
-                : "text-slate-600 hover:text-indigo-700"
+                ? "bg-white text-stone-900 shadow-2xs"
+                : "text-stone-500 hover:text-stone-800"
             }`}
           >
-            <Trophy className="h-3.5 w-3.5" /> SPM Leaderboard
+            <Trophy className="h-3.5 w-3.5" /> Leaderboard
           </button>
           <button
             type="button"
             onClick={() => setTab("account")}
-            className={`flex items-center justify-center gap-2 rounded-xl py-2 text-xs font-extrabold transition cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
               tab === "account"
-                ? "bg-white text-indigo-700 shadow-xs ring-1 ring-slate-200"
-                : "text-slate-600 hover:text-indigo-700"
+                ? "bg-white text-stone-900 shadow-2xs"
+                : "text-stone-500 hover:text-stone-800"
             }`}
           >
             <Cloud className="h-3.5 w-3.5" />
-            {authUser ? "Cloud Account (Synced)" : "Sign In & Cloud Sync"}
+            {authUser ? "Account (Synced)" : "Sign In / Sync"}
           </button>
         </div>
 
-        {/* Body */}
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {tab === "leaderboard" ? (
             <>
-              {/* Live Supabase Community Stats */}
               <div className="grid grid-cols-3 gap-2.5">
-                <div className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3 text-center">
-                  <div className="font-display text-xl font-extrabold text-indigo-900">
+                <div className="rounded-lg border border-stone-200 bg-[#FAF9F6] p-3">
+                  <div className="font-mono text-lg font-bold text-stone-900">
                     {overview.totalStudents}
                   </div>
-                  <div className="text-[10.5px] font-bold tracking-wide text-indigo-700 uppercase">
-                    Synced Students
-                  </div>
+                  <div className="text-[11px] text-stone-500">Students</div>
                 </div>
-                <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-3 text-center">
-                  <div className="font-display text-xl font-extrabold text-emerald-900">
+                <div className="rounded-lg border border-stone-200 bg-[#FAF9F6] p-3">
+                  <div className="font-mono text-lg font-bold text-stone-900">
                     {overview.totalAnswered.toLocaleString()}
                   </div>
-                  <div className="text-[10.5px] font-bold tracking-wide text-emerald-700 uppercase">
-                    Questions Solved
-                  </div>
+                  <div className="text-[11px] text-stone-500">Solved</div>
                 </div>
-                <div className="rounded-2xl border border-amber-100 bg-amber-50/70 p-3 text-center">
-                  <div className="font-display text-xl font-extrabold text-amber-900">
+                <div className="rounded-lg border border-stone-200 bg-[#FAF9F6] p-3">
+                  <div className="font-mono text-lg font-bold text-stone-900">
                     {overview.totalXp.toLocaleString()}
                   </div>
-                  <div className="text-[10.5px] font-bold tracking-wide text-amber-700 uppercase">
-                    Community XP
-                  </div>
+                  <div className="text-[11px] text-stone-500">Total XP</div>
                 </div>
               </div>
 
-              {/* Top States Mini Strip */}
-              {overview.stateRankings.length > 0 && (
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
-                  <div className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider text-slate-600 uppercase">
-                    <MapPin className="h-3.5 w-3.5 text-indigo-600" /> Top States by Total XP
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {overview.stateRankings.map((sr, i) => (
-                      <button
-                        key={sr.state}
-                        type="button"
-                        onClick={() => setStateFilter(sr.state)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs transition hover:border-indigo-400 cursor-pointer"
-                      >
-                        <span>{rankBadge(i)}</span>
-                        <span>{sr.state}</span>
-                        <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-extrabold text-indigo-700">
-                          {sr.totalXp.toLocaleString()} XP
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Guest CTA */}
               {!authUser && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3">
-                  <div className="text-xs font-semibold text-indigo-950">
-                    <strong className="font-extrabold">Join the Malaysia SPM Leaderboard!</strong>{" "}
-                    Sign in free to sync your {progress.xp} XP across devices and represent your school.
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 bg-[#FAF9F6] px-4 py-3">
+                  <div className="text-xs text-stone-700">
+                    Sign in to sync your{" "}
+                    <strong className="font-mono text-stone-900">{progress.xp} XP</strong> across
+                    devices and appear on the leaderboard.
                   </div>
                   <button
                     type="button"
                     onClick={() => setTab("account")}
-                    className="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-indigo-700 cursor-pointer"
+                    className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-stone-800 cursor-pointer"
                   >
-                    Sign In / Join Free →
+                    Sign in
                   </button>
                 </div>
               )}
 
-              {/* Filter + Refresh */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1">
                   <button
                     type="button"
                     onClick={() => setStateFilter("ALL")}
-                    className={`rounded-full border px-3 py-1 text-xs font-bold transition cursor-pointer ${
+                    className={`rounded-md border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
                       stateFilter === "ALL"
-                        ? "border-indigo-600 bg-indigo-600 text-white"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300"
+                        ? "border-stone-900 bg-stone-900 text-white"
+                        : "border-stone-200 bg-white text-stone-600 hover:border-stone-300"
                     }`}
                   >
                     All States
                   </button>
-                  {MALAYSIA_STATES.slice(0, 7).map((st) => (
+                  {MALAYSIA_STATES.slice(0, 6).map((st) => (
                     <button
                       key={st}
                       type="button"
                       onClick={() => setStateFilter(st)}
-                      className={`rounded-full border px-3 py-1 text-xs font-bold transition cursor-pointer ${
+                      className={`rounded-md border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
                         stateFilter === st
-                          ? "border-indigo-600 bg-indigo-600 text-white"
-                          : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300"
+                          ? "border-stone-900 bg-stone-900 text-white"
+                          : "border-stone-200 bg-white text-stone-600 hover:border-stone-300"
                       }`}
                     >
                       {st}
@@ -403,94 +351,73 @@ export function CommunityModal({
                   type="button"
                   onClick={() => void loadBoard(stateFilter)}
                   disabled={loadingBoard}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-600 hover:border-stone-400 cursor-pointer"
                 >
-                  <RefreshCw className={`h-3.5 w-3.5 ${loadingBoard ? "animate-spin" : ""}`} />
+                  <RefreshCw className={`h-3 w-3 ${loadingBoard ? "animate-spin" : ""}`} />
                   Refresh
                 </button>
               </div>
 
-              {/* Leaderboard List */}
               {loadingBoard ? (
-                <div className="flex items-center justify-center gap-2 py-10 text-sm font-semibold text-slate-500">
-                  <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-                  Loading live Supabase leaderboard…
+                <div className="flex items-center justify-center gap-2 py-8 text-xs text-stone-500">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Loading rankings...
                 </div>
               ) : rows.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
-                  <Users className="mx-auto h-8 w-8 text-slate-400" />
-                  <div className="mt-2 text-sm font-extrabold text-slate-800">
-                    Be the first SPM scholar from{" "}
-                    {stateFilter === "ALL" ? "Malaysia" : stateFilter}!
+                <div className="rounded-lg border border-dashed border-stone-300 bg-[#FAF9F6] p-8 text-center">
+                  <Users className="mx-auto h-6 w-6 text-stone-400" />
+                  <div className="mt-2 text-sm font-semibold text-stone-800">
+                    No students ranked yet for {stateFilter === "ALL" ? "Malaysia" : stateFilter}
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Create a free student account in 10 seconds to claim the #1 spot on Supabase.
+                  <p className="mt-1 text-xs text-stone-500">
+                    Create a free student account to claim the first spot.
                   </p>
                   <button
                     type="button"
                     onClick={() => setTab("account")}
-                    className="mt-3 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-indigo-700 cursor-pointer"
+                    className="mt-3 rounded-lg bg-stone-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-stone-800 cursor-pointer"
                   >
-                    Claim #1 Spot →
+                    Create account
                   </button>
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="divide-y divide-stone-100 rounded-lg border border-stone-200 bg-white">
                   {rows.map((r, idx) => {
                     const isMe = authUser?.id === r.user_id;
                     const acc = r.answered > 0 ? Math.round((r.correct / r.answered) * 100) : 0;
                     return (
                       <div
                         key={r.user_id}
-                        className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
-                          isMe
-                            ? "border-indigo-400 bg-indigo-50/70 ring-1 ring-indigo-300"
-                            : "border-slate-200 bg-white"
+                        className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 ${
+                          isMe ? "bg-teal-50/50" : ""
                         }`}
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <div className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-slate-100 text-sm font-extrabold text-slate-800">
-                            {rankBadge(idx)}
-                          </div>
+                          <span className="font-mono w-7 text-xs font-semibold text-stone-400">
+                            #{idx + 1}
+                          </span>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="truncate text-sm font-extrabold text-slate-900">
+                              <span className="truncate text-sm font-semibold text-stone-900">
                                 {r.display_name}
                               </span>
                               {isMe && (
-                                <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                                <span className="rounded bg-stone-900 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                                   You
                                 </span>
                               )}
                             </div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-                              <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-700">
-                                📍 {r.state}
-                              </span>
-                              {r.school_name && <span className="truncate">· {r.school_name}</span>}
+                            <div className="text-[11px] text-stone-500">
+                              {r.state}
+                              {r.school_name ? ` · ${r.school_name}` : ""}
                             </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-3 text-right text-xs">
-                          <div>
-                            <div className="font-extrabold text-slate-800">🎯 {acc}%</div>
-                            <div className="text-[10px] font-semibold text-slate-400">
-                              {r.answered} Qs
-                            </div>
-                          </div>
-                          <div>
-                            <div className="font-extrabold text-amber-600">🔥 {r.best_streak}</div>
-                            <div className="text-[10px] font-semibold text-slate-400">Streak</div>
-                          </div>
-                          <div className="min-w-[68px] rounded-xl bg-indigo-600 px-2.5 py-1.5 text-center text-white">
-                            <div className="font-display text-sm font-extrabold">
-                              {r.xp.toLocaleString()}
-                            </div>
-                            <div className="text-[9px] font-bold tracking-wider text-indigo-100 uppercase">
-                              XP
-                            </div>
-                          </div>
+                        <div className="flex items-center gap-4 font-mono text-xs">
+                          <span className="text-stone-500">{acc}%</span>
+                          <span className="font-semibold text-stone-900">
+                            {r.xp.toLocaleString()} XP
+                          </span>
                         </div>
                       </div>
                     );
@@ -499,39 +426,34 @@ export function CommunityModal({
               )}
             </>
           ) : authUser ? (
-            /* Signed-in Cloud Profile & Sync Editor */
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50/50 p-4">
                 <div className="flex items-center gap-3">
-                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-600 text-white">
-                    <UserCheck className="h-5 w-5" />
-                  </div>
+                  <UserCheck className="h-5 w-5 text-emerald-700" />
                   <div>
-                    <div className="text-sm font-extrabold text-emerald-950">
-                      Cloud Sync Active · {myProfile?.display_name || "SPM Scholar"}
+                    <div className="text-sm font-semibold text-stone-900">
+                      {myProfile?.display_name || "SPM Scholar"}
                     </div>
-                    <div className="text-xs font-medium text-emerald-800">
-                      {authUser.email} · All XP, streaks, mistakes &amp; mock exams sync automatically
-                    </div>
+                    <div className="text-xs text-stone-600">{authUser.email} · Cloud sync on</div>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => void handleSignOut()}
                   disabled={busy}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:border-rose-300 hover:text-rose-700 cursor-pointer"
                 >
-                  <LogOut className="h-3.5 w-3.5" /> Sign Out
+                  <LogOut className="h-3.5 w-3.5" /> Sign out
                 </button>
               </div>
 
-              <form onSubmit={(e) => void handleSaveProfile(e)} className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-                <div className="text-xs font-extrabold tracking-wider text-slate-600 uppercase">
-                  Public Leaderboard Profile
-                </div>
+              <form
+                onSubmit={(e) => void handleSaveProfile(e)}
+                className="space-y-3 rounded-lg border border-stone-200 bg-[#FAF9F6] p-4"
+              >
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                    <label className="mb-1 block text-xs font-medium text-stone-600">
                       Display Name
                     </label>
                     <input
@@ -540,18 +462,15 @@ export function CommunityModal({
                       maxLength={40}
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
-                      placeholder="e.g., Aiman F5"
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 focus:border-stone-900 focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-700">
-                      State
-                    </label>
+                    <label className="mb-1 block text-xs font-medium text-stone-600">State</label>
                     <select
                       value={studentState}
                       onChange={(e) => setStudentState(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 focus:border-stone-900 focus:outline-none"
                     >
                       {MALAYSIA_STATES.map((st) => (
                         <option key={st} value={st}>
@@ -562,7 +481,7 @@ export function CommunityModal({
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                  <label className="mb-1 block text-xs font-medium text-stone-600">
                     School Name (Optional)
                   </label>
                   <input
@@ -571,36 +490,39 @@ export function CommunityModal({
                     value={schoolName}
                     onChange={(e) => setSchoolName(e.target.value)}
                     placeholder="e.g., SMK Subang Utama"
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 focus:border-stone-900 focus:outline-none"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={busy}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
                 >
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                  Save Profile &amp; Sync Now
+                  {busy ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  )}
+                  Save &amp; sync
                 </button>
               </form>
             </div>
           ) : (
-            /* Sign Up / Sign In Form */
             <div className="space-y-4">
-              <div className="flex gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-1.5">
+              <div className="grid grid-cols-2 rounded-lg border border-stone-200 bg-[#FAF9F6] p-1">
                 <button
                   type="button"
                   onClick={() => {
                     setAuthMode("signup");
                     setErrorMsg(null);
                   }}
-                  className={`flex-1 rounded-xl py-2 text-xs font-extrabold transition cursor-pointer ${
+                  className={`rounded-md py-1.5 text-xs font-semibold transition cursor-pointer ${
                     authMode === "signup"
-                      ? "bg-indigo-600 text-white shadow-xs"
-                      : "text-slate-600 hover:text-indigo-700"
+                      ? "bg-white text-stone-900 shadow-2xs"
+                      : "text-stone-500"
                   }`}
                 >
-                  Create Free Student Account
+                  Create account
                 </button>
                 <button
                   type="button"
@@ -608,22 +530,25 @@ export function CommunityModal({
                     setAuthMode("signin");
                     setErrorMsg(null);
                   }}
-                  className={`flex-1 rounded-xl py-2 text-xs font-extrabold transition cursor-pointer ${
+                  className={`rounded-md py-1.5 text-xs font-semibold transition cursor-pointer ${
                     authMode === "signin"
-                      ? "bg-indigo-600 text-white shadow-xs"
-                      : "text-slate-600 hover:text-indigo-700"
+                      ? "bg-white text-stone-900 shadow-2xs"
+                      : "text-stone-500"
                   }`}
                 >
-                  Sign In Existing Account
+                  Sign in
                 </button>
               </div>
 
-              <form onSubmit={(e) => void handleAuthSubmit(e)} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+              <form
+                onSubmit={(e) => void handleAuthSubmit(e)}
+                className="space-y-3 rounded-lg border border-stone-200 bg-white p-4"
+              >
                 {authMode === "signup" && (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Student Display Name
+                      <label className="mb-1 block text-xs font-medium text-stone-600">
+                        Display Name
                       </label>
                       <input
                         type="text"
@@ -632,17 +557,15 @@ export function CommunityModal({
                         value={displayName}
                         onChange={(e) => setDisplayName(e.target.value)}
                         placeholder="e.g., Aiman F5"
-                        className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                        className="w-full rounded-lg border border-stone-200 bg-[#FAF9F6] px-3 py-2 text-sm text-stone-900 focus:border-stone-900 focus:bg-white focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
-                        State
-                      </label>
+                      <label className="mb-1 block text-xs font-medium text-stone-600">State</label>
                       <select
                         value={studentState}
                         onChange={(e) => setStudentState(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                        className="w-full rounded-lg border border-stone-200 bg-[#FAF9F6] px-3 py-2 text-sm text-stone-900 focus:border-stone-900 focus:bg-white focus:outline-none"
                       >
                         {MALAYSIA_STATES.map((st) => (
                           <option key={st} value={st}>
@@ -652,7 +575,7 @@ export function CommunityModal({
                       </select>
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
+                      <label className="mb-1 block text-xs font-medium text-stone-600">
                         School Name (Optional)
                       </label>
                       <input
@@ -661,7 +584,7 @@ export function CommunityModal({
                         value={schoolName}
                         onChange={(e) => setSchoolName(e.target.value)}
                         placeholder="e.g., SMK Subang Utama"
-                        className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                        className="w-full rounded-lg border border-stone-200 bg-[#FAF9F6] px-3 py-2 text-sm text-stone-900 focus:border-stone-900 focus:bg-white focus:outline-none"
                       />
                     </div>
                   </div>
@@ -669,26 +592,26 @@ export function CommunityModal({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-700">Email</label>
+                    <label className="mb-1 block text-xs font-medium text-stone-600">Email</label>
                     <input
                       type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="student@example.com"
-                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                      className="w-full rounded-lg border border-stone-200 bg-[#FAF9F6] px-3 py-2 text-sm text-stone-900 focus:border-stone-900 focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-700">Password</label>
+                    <label className="mb-1 block text-xs font-medium text-stone-600">Password</label>
                     <input
                       type="password"
                       required
                       minLength={6}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="At least 6 characters"
-                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                      placeholder="Min 6 characters"
+                      className="w-full rounded-lg border border-stone-200 bg-[#FAF9F6] px-3 py-2 text-sm text-stone-900 focus:border-stone-900 focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
@@ -696,28 +619,23 @@ export function CommunityModal({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-3 text-sm font-extrabold text-white shadow-md shadow-indigo-600/25 transition hover:brightness-105 disabled:opacity-50 cursor-pointer"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-stone-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
                 >
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Cloud className="h-4 w-4" />}
-                  {authMode === "signup"
-                    ? "Create Account & Sync Progress"
-                    : "Sign In & Restore Progress"}
+                  {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5" />}
+                  {authMode === "signup" ? "Create account & sync" : "Sign in & restore"}
                 </button>
-                <p className="text-center text-[11px] text-slate-500">
-                  Secured by Supabase Auth &amp; Row-Level Security (RLS). Your email is never shown on the leaderboard.
-                </p>
               </form>
             </div>
           )}
 
           {statusMsg && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800">
-              ✅ {statusMsg}
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-800">
+              {statusMsg}
             </div>
           )}
           {errorMsg && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-800">
-              ⚠️ {errorMsg}
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-800">
+              {errorMsg}
             </div>
           )}
         </div>

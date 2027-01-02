@@ -7,14 +7,13 @@ import {
   Calendar,
   Cloud,
   FlaskConical,
-  HardDrive,
   MessageSquare,
   Mic,
   Pin,
-  Sparkles,
   Target,
   Timer,
   Trophy,
+  X,
 } from "lucide-react";
 import { ORAL_PROMPTS, type OralPromptSet } from "@/data/oralPrompts";
 import { PAPER3_LABS, type Paper3Lab } from "@/data/paper3Labs";
@@ -131,7 +130,9 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const [authUser, setAuthUser] = useState<AuthUserInfo | null>(null);
   const [myProfile, setMyProfile] = useState<StudentProfile | null>(null);
   const authRef = useRef<{ id: string; profile: StudentProfile | null } | null>(null);
-  const [chatDesktopOpen, setChatDesktopOpen] = useState<boolean>(true);
+
+  // Collapsed by default so the workspace stays calm and spacious
+  const [chatDesktopOpen, setChatDesktopOpen] = useState<boolean>(false);
   const [chatMobileOpen, setChatMobileOpen] = useState<boolean>(false);
   const [pinnedQuestion, setPinnedQuestion] = useState<PinnedQuestionContext | null>(null);
   const [chatFocusTrigger, setChatFocusTrigger] = useState<number>(0);
@@ -161,7 +162,6 @@ export function JomAApp({ manifest }: JomAAppProps) {
         // Ignore storage errors
       }
 
-      // Hydrate Supabase session & cloud progress if signed in
       if (isCloudEnabled()) {
         const user = await getCurrentAuthUser();
         if (active && user) {
@@ -208,7 +208,6 @@ export function JomAApp({ manifest }: JomAAppProps) {
     });
   }, []);
 
-  // Auto-load live notes whenever Notes tab is active or Subject/Form/Chapter changes
   useEffect(() => {
     if (activeTab !== "notes") return;
     let cancelled = false;
@@ -490,7 +489,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
         if (!answerText.trim() && answerImage) {
           throw new Error(
             errData.error ||
-              "Gemini Vision could not read your photo just now. Please try again in a few seconds."
+              "Could not read your photo right now. Please try again in a few seconds."
           );
         }
         const offline = markSubjectiveOffline(
@@ -563,7 +562,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
       ]);
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Could not generate fresh Gemini AI questions.");
+        throw new Error(data.error || "Could not generate fresh AI questions.");
       }
       const cheatNote =
         nBank && targetCh ? getNotesList(nBank, targetSubj, targetForm, targetCh)[0] || null : null;
@@ -589,7 +588,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
       setPinnedQuestion(null);
       setActiveTab("practice");
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Could not generate Gemini AI questions.");
+      setErrorMsg(err instanceof Error ? err.message : "Could not generate AI questions.");
     } finally {
       setGeneratingAi(false);
     }
@@ -673,12 +672,6 @@ export function JomAApp({ manifest }: JomAAppProps) {
     }));
   }
 
-  const totalQ = manifest.totals.mcqs + manifest.totals.subjective;
-  const accuracy =
-    hydrated && progress.answered > 0
-      ? `${Math.round((progress.correct / progress.answered) * 100)}%`
-      : "—";
-
   function handleToggleLabRevised(labId: string) {
     setRevisedLabs((prev) => {
       const wasDone = Boolean(prev[labId]);
@@ -708,15 +701,26 @@ export function JomAApp({ manifest }: JomAAppProps) {
     updateProgress((p) => ({ ...p, xp: p.xp + 25 }));
   }
 
-  const navItems: Array<{ id: NavTab; label: string; shortLabel: string; icon: React.ReactNode; badge?: number }> = [
-    { id: "practice", label: "Practice Quiz", shortLabel: "Practice", icon: <Target className="h-4 w-4" /> },
+  const accuracy =
+    hydrated && progress.answered > 0
+      ? `${Math.round((progress.correct / progress.answered) * 100)}%`
+      : null;
+
+  const navItems: Array<{
+    id: NavTab;
+    label: string;
+    shortLabel: string;
+    icon: React.ReactNode;
+    badge?: number;
+  }> = [
+    { id: "practice", label: "Practice", shortLabel: "Practice", icon: <Target className="h-4 w-4" /> },
     { id: "mock", label: "Mock Exam", shortLabel: "Mock", icon: <Timer className="h-4 w-4" /> },
     { id: "notes", label: "Notes", shortLabel: "Notes", icon: <BookOpen className="h-4 w-4" /> },
-    { id: "labs", label: "Paper 3 Labs", shortLabel: "Labs", icon: <FlaskConical className="h-4 w-4" /> },
-    { id: "oral", label: "Oral Test", shortLabel: "Oral", icon: <Mic className="h-4 w-4" /> },
+    { id: "labs", label: "Paper 3", shortLabel: "Labs", icon: <FlaskConical className="h-4 w-4" /> },
+    { id: "oral", label: "Oral", shortLabel: "Oral", icon: <Mic className="h-4 w-4" /> },
     {
       id: "mistakes",
-      label: progress.mistakes.length ? `Mistakes (${progress.mistakes.length})` : "Mistakes",
+      label: "Mistakes",
       shortLabel: "Mistakes",
       icon: <Pin className="h-4 w-4" />,
       badge: progress.mistakes.length || undefined,
@@ -733,7 +737,6 @@ export function JomAApp({ manifest }: JomAAppProps) {
     setChatFocusTrigger((n) => n + 1);
   }
 
-  // Derive live active question / lab context automatically for the side Gemini Chatbot
   const autoActiveQuestion: PinnedQuestionContext | null = (() => {
     if (activeTab === "labs") {
       return {
@@ -775,409 +778,347 @@ export function JomAApp({ manifest }: JomAAppProps) {
     return null;
   })();
 
-  const aiModelLabel = aiStatus?.configured ? aiStatus.model : "Offline Fallback";
+  const aiOnline = Boolean(aiStatus?.configured);
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-[1580px] items-start gap-5 px-3 pt-4 pb-24 sm:px-5 md:pb-10">
-      <div
-        className={`flex min-w-0 flex-1 flex-col ${chatDesktopOpen ? "" : "mx-auto max-w-[1260px]"}`}
-      >
-      {/* Hero Banner */}
-      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#1e1b4b] via-[#312e81] to-[#4338ca] px-6 py-6 text-white shadow-xl shadow-indigo-950/20">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-40 -right-24 h-96 w-96 rounded-full bg-indigo-400/25 blur-3xl"
-        />
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-5">
-          <div className="flex min-w-0 flex-1 items-center gap-4">
-            <div className="grid h-14 w-14 flex-none place-items-center rounded-2xl border border-white/25 bg-white/15 text-3xl shadow-inner">
-              📘
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold tracking-widest text-indigo-200 uppercase">
-                  SPM KSSM · Form 4–5 (Math &amp; Science F1–5)
-                </span>
-                {cloudEnabled ? (
-                  <button
-                    type="button"
-                    onClick={() => setCommunityModal({ open: true, tab: "account" })}
-                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer ${
-                      authUser
-                        ? "border-emerald-300/40 bg-emerald-400/20 text-emerald-100 hover:bg-emerald-400/30"
-                        : "border-white/25 bg-white/12 text-indigo-100 hover:bg-white/25"
-                    }`}
-                  >
-                    <Cloud className="h-3 w-3" />
-                    {authUser
-                      ? `Synced · ${myProfile?.display_name || "Account"}`
-                      : "Sign In · Cloud Sync"}
-                  </button>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-bold text-indigo-100">
-                    <HardDrive className="h-3 w-3" />
-                    Saved On Device
-                  </span>
-                )}
-                {cloudEnabled && (
-                  <button
-                    type="button"
-                    onClick={() => setCommunityModal({ open: true, tab: "leaderboard" })}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-100 transition hover:bg-amber-400/30 cursor-pointer"
-                  >
-                    <Trophy className="h-3 w-3" /> Leaderboard
-                  </button>
-                )}
-                {aiStatus && (
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
-                      aiStatus.configured
-                        ? "border-emerald-300/40 bg-emerald-400/20 text-emerald-100"
-                        : "border-white/20 bg-white/10 text-indigo-100"
-                    }`}
-                  >
-                    <Sparkles className="h-3 w-3" />
-                    {aiStatus.configured ? `Gemini AI (${aiStatus.model})` : "Offline Rubric"}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setMasteryOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-white transition hover:bg-white/25 cursor-pointer"
-                >
-                  <BarChart3 className="h-3 w-3" /> My Progress
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStudyPlanOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-full border border-sky-300/40 bg-sky-400/20 px-2.5 py-0.5 text-[10px] font-bold text-sky-100 transition hover:bg-sky-400/30 cursor-pointer"
-                >
-                  <Calendar className="h-3 w-3" /> AI Study Plan
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (typeof window !== "undefined" && window.innerWidth >= 1280) {
-                      setChatDesktopOpen((v) => !v);
-                    } else {
-                      setChatMobileOpen((v) => !v);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-100 transition hover:bg-amber-400/30 cursor-pointer"
-                >
-                  <MessageSquare className="h-3 w-3" /> AI Chat
-                </button>
-              </div>
-              <h1 className="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+    <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-stone-900">
+      {/* Minimal Sticky Top Navigation Bar */}
+      <header className="sticky top-0 z-30 border-b border-stone-200/90 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-[1380px] items-center justify-between gap-3 px-4 sm:px-6">
+          {/* Brand */}
+          <div className="flex items-center gap-6">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("practice");
+                setSession(null);
+                setMarkResult(null);
+              }}
+              className="flex items-center gap-2 text-left cursor-pointer"
+            >
+              <span className="grid h-7 w-7 place-items-center rounded-md bg-stone-900 font-mono text-xs font-bold text-white">
+                A+
+              </span>
+              <span className="font-display text-[15px] font-bold tracking-tight text-stone-900">
                 JomA+
-              </h1>
-              <p className="mt-0.5 text-sm text-indigo-100">
-                Instant SPM practice, timed mock exams &amp; revision notes.{" "}
-                <strong className="text-white">Jom berlatih!</strong>
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <span className="rounded-full border border-white/20 bg-white/12 px-2.5 py-0.5 text-xs font-semibold text-slate-50">
-                  📚 {manifest.totals.subjects} Subjects
-                </span>
-                <span className="rounded-full border border-white/20 bg-white/12 px-2.5 py-0.5 text-xs font-semibold text-slate-50">
-                  📖 {manifest.totals.chapters} Chapters
-                </span>
-                <span className="rounded-full border border-white/20 bg-white/12 px-2.5 py-0.5 text-xs font-semibold text-slate-50">
-                  🎯 {totalQ.toLocaleString()} Questions
-                </span>
-                <span className="rounded-full border border-white/20 bg-white/12 px-2.5 py-0.5 text-xs font-semibold text-slate-50">
-                  📐 {manifest.totals.formulas.toLocaleString()} Formulas
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("labs")}
-                  className="rounded-full border border-teal-300/40 bg-teal-400/20 px-2.5 py-0.5 text-xs font-semibold text-teal-50 transition hover:bg-teal-400/30 cursor-pointer"
-                >
-                  🧪 {PAPER3_LABS.length} Paper 3 Labs
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("oral")}
-                  className="rounded-full border border-rose-300/40 bg-rose-400/20 px-2.5 py-0.5 text-xs font-semibold text-rose-50 transition hover:bg-rose-400/30 cursor-pointer"
-                >
-                  🎤 BM &amp; BI Oral Test
-                </button>
-              </div>
-            </div>
+              </span>
+            </button>
+
+            {/* Primary Navigation */}
+            <nav aria-label="Main Navigation" className="hidden items-center gap-0.5 md:flex">
+              {navItems.map((tab) => {
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] transition cursor-pointer ${
+                      active
+                        ? "bg-stone-100 font-semibold text-stone-900"
+                        : "font-medium text-stone-500 hover:bg-stone-50 hover:text-stone-900"
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {tab.badge ? (
+                      <span className="rounded-full bg-rose-100 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-rose-700">
+                        {tab.badge}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </nav>
           </div>
 
-          {/* Live Persistent HUD */}
-          <div className="flex w-full gap-2 sm:w-auto">
-            <div className="flex-1 rounded-2xl border border-white/20 bg-slate-950/35 px-2.5 py-2.5 text-center sm:min-w-[96px] sm:px-4">
-              <div className="font-display whitespace-nowrap text-lg font-extrabold text-white sm:text-xl">
-                🔥 {hydrated ? progress.streak : 0}
-              </div>
-              <div className="mt-0.5 whitespace-nowrap text-[10px] font-bold tracking-wider text-indigo-200 uppercase">
-                Streak
-              </div>
-            </div>
-            <div className="flex-1 rounded-2xl border border-white/20 bg-slate-950/35 px-2.5 py-2.5 text-center sm:min-w-[96px] sm:px-4">
-              <div className="font-display whitespace-nowrap text-lg font-extrabold text-white sm:text-xl">
-                ⭐ {hydrated ? progress.xp : 0}
-              </div>
-              <div className="mt-0.5 whitespace-nowrap text-[10px] font-bold tracking-wider text-indigo-200 uppercase">
-                Total XP
-              </div>
-            </div>
-            <div className="flex-1 rounded-2xl border border-white/20 bg-slate-950/35 px-2.5 py-2.5 text-center sm:min-w-[96px] sm:px-4">
-              <div className="font-display whitespace-nowrap text-lg font-extrabold text-white sm:text-xl">
-                🎯 {accuracy}
-              </div>
-              <div className="mt-0.5 whitespace-nowrap text-[10px] font-bold tracking-wider text-indigo-200 uppercase">
-                Accuracy
-              </div>
-            </div>
+          {/* Compact Utility Actions */}
+          <div className="flex items-center gap-1 sm:gap-1.5">
+            <button
+              type="button"
+              onClick={() => setMasteryOpen(true)}
+              title="Progress & Mastery"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 cursor-pointer"
+            >
+              <BarChart3 className="h-3.5 w-3.5 text-stone-400" />
+              <span className="font-mono font-semibold text-stone-800">
+                {hydrated ? progress.xp : 0} XP
+              </span>
+              {accuracy && (
+                <span className="hidden text-stone-400 sm:inline">· {accuracy}</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setStudyPlanOpen(true)}
+              className="hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 sm:inline-flex cursor-pointer"
+            >
+              <Calendar className="h-3.5 w-3.5 text-stone-400" />
+              <span>Plan</span>
+            </button>
+
+            {cloudEnabled && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setCommunityModal({ open: true, tab: "leaderboard" })}
+                  className="hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 lg:inline-flex cursor-pointer"
+                >
+                  <Trophy className="h-3.5 w-3.5 text-stone-400" />
+                  <span>Rank</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCommunityModal({ open: true, tab: "account" })}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                    authUser
+                      ? "bg-teal-50 text-teal-800 hover:bg-teal-100"
+                      : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
+                  }`}
+                >
+                  <Cloud className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">
+                    {authUser ? myProfile?.display_name || "Synced" : "Sign in"}
+                  </span>
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== "undefined" && window.innerWidth >= 1280) {
+                  setChatDesktopOpen((v) => !v);
+                } else {
+                  setChatMobileOpen((v) => !v);
+                }
+              }}
+              className={`ml-1 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                chatDesktopOpen || chatMobileOpen
+                  ? "border-teal-700 bg-teal-700 text-white"
+                  : "border-stone-200 bg-white text-stone-800 hover:border-stone-300 hover:bg-stone-50"
+              }`}
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              <span>AI Tutor</span>
+            </button>
           </div>
         </div>
       </header>
 
-      {/* Desktop Top Navigation Bar */}
-      <nav
-        aria-label="Main Navigation"
-        className="mt-3.5 hidden grid-cols-6 gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs md:grid"
-      >
-        {navItems.map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-bold transition cursor-pointer ${
-                active
-                  ? "bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-md shadow-indigo-500/25"
-                  : "bg-white text-slate-700 hover:bg-slate-50 hover:text-indigo-700"
-              }`}
-            >
-              {tab.icon}
-              <span className="truncate">{tab.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {/* Main Workspace + Optional Docked Tutor Drawer */}
+      <div className="mx-auto flex w-full max-w-[1380px] flex-1 items-start gap-6 px-4 pt-6 pb-24 sm:px-6 md:pb-12">
+        <div className="min-w-0 flex-1">
+          {errorMsg && (
+            <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
+              <span>{errorMsg}</span>
+              <button
+                type="button"
+                onClick={() => setErrorMsg(null)}
+                aria-label="Dismiss error"
+                className="rounded p-1 text-rose-600 hover:bg-rose-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
 
-      {/* Error Alert */}
-      {errorMsg && (
-        <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
-          <span>⚠️ {errorMsg}</span>
-          <button
-            type="button"
-            onClick={() => setErrorMsg(null)}
-            className="text-xs font-bold underline cursor-pointer"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Main Content Area */}
-      <main className="mt-4 flex-1">
-        {activeTab === "mock" ? (
-          <MockExamView
-            subjects={subjects}
-            defaultSubject={subject}
-            seenKeys={progress.seenKeys}
-            examHistory={progress.examHistory}
-            onExamComplete={handleExamComplete}
-            onOpenNotesFor={handleOpenNotesFor}
-          />
-        ) : activeTab === "labs" ? (
-          <Paper3LabView
-            activeLab={activeLab}
-            revisedIds={revisedLabs}
-            onSelectLab={(lab) => {
-              setActiveLab(lab);
-              setPinnedQuestion(null);
-            }}
-            onToggleRevised={handleToggleLabRevised}
-            onAskChatbot={handleAskAboutQuestion}
-          />
-        ) : activeTab === "oral" ? (
-          <OralTestView
-            activePrompt={activeOral}
-            completedIds={completedOrals}
-            onSelectPrompt={(p) => {
-              setActiveOral(p);
-              setPinnedQuestion(null);
-            }}
-            onCompleteOral={(id) => handleCompleteOral(id)}
-            onAskChatbot={handleAskAboutQuestion}
-          />
-        ) : activeTab === "mistakes" ? (
-          <MistakesView
-            mistakes={progress.mistakes}
-            subjects={subjects}
-            onMasterAttempt={handleMistakeAttempt}
-            onClearMastered={handleClearMastered}
-            onBackToPractice={() => setActiveTab("practice")}
-          />
-        ) : (
-          <div
-            className={`grid grid-cols-1 items-start gap-5 ${
-              chatDesktopOpen ? "lg:grid-cols-[310px_1fr]" : "lg:grid-cols-[360px_1fr]"
-            }`}
-          >
-            <div className={session || activeTab === "notes" ? "order-2 lg:order-1" : "order-1"}>
-              <BuilderSidebar
+          <main>
+            {activeTab === "mock" ? (
+              <MockExamView
                 subjects={subjects}
-                activeTab={activeTab}
-                subject={subject}
-                form={form}
-                chapter={chapter}
-                mode={mode}
-                count={count}
-                difficulty={difficulty}
-                source={source}
-                topic={topic}
-                pdfFile={pdfFile}
-                pdfMeta={pdfMeta}
-                pageFrom={pageFrom}
-                pageTo={pageTo}
-                loading={loadingQuiz}
-                generatingAi={generatingAi}
-                onSubjectChange={handleSubjectChange}
-                onFormChange={handleFormChange}
-                onChapterChange={setChapter}
-                onModeChange={(m) => {
-                  setMode(m);
-                  setActiveTab("practice");
-                }}
-                onSwitchToNotes={() => setActiveTab("notes")}
-                onCountChange={setCount}
-                onDifficultyChange={setDifficulty}
-                onSourceChange={setSource}
-                onTopicChange={setTopic}
-                onPdfLoaded={(file, meta, from, to) => {
-                  setPdfFile(file);
-                  setPdfMeta(meta);
-                  setPageFrom(from);
-                  setPageTo(to);
-                }}
-                onPageRangeChange={(from, to) => {
-                  setPageFrom(from);
-                  setPageTo(to);
-                }}
-                onGenerate={() => void runGeneration()}
-                onGenerateAi={() => void handleGenerateFreshAi()}
+                defaultSubject={subject}
+                seenKeys={progress.seenKeys}
+                examHistory={progress.examHistory}
+                onExamComplete={handleExamComplete}
+                onOpenNotesFor={handleOpenNotesFor}
               />
-            </div>
+            ) : activeTab === "labs" ? (
+              <Paper3LabView
+                activeLab={activeLab}
+                revisedIds={revisedLabs}
+                onSelectLab={(lab) => {
+                  setActiveLab(lab);
+                  setPinnedQuestion(null);
+                }}
+                onToggleRevised={handleToggleLabRevised}
+                onAskChatbot={handleAskAboutQuestion}
+              />
+            ) : activeTab === "oral" ? (
+              <OralTestView
+                activePrompt={activeOral}
+                completedIds={completedOrals}
+                onSelectPrompt={(p) => {
+                  setActiveOral(p);
+                  setPinnedQuestion(null);
+                }}
+                onCompleteOral={(id) => handleCompleteOral(id)}
+                onAskChatbot={handleAskAboutQuestion}
+              />
+            ) : activeTab === "mistakes" ? (
+              <MistakesView
+                mistakes={progress.mistakes}
+                subjects={subjects}
+                onMasterAttempt={handleMistakeAttempt}
+                onClearMastered={handleClearMastered}
+                onBackToPractice={() => setActiveTab("practice")}
+              />
+            ) : (
+              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[288px_1fr]">
+                <div className={session || activeTab === "notes" ? "order-2 lg:order-1" : "order-1"}>
+                  <BuilderSidebar
+                    subjects={subjects}
+                    activeTab={activeTab}
+                    subject={subject}
+                    form={form}
+                    chapter={chapter}
+                    mode={mode}
+                    count={count}
+                    difficulty={difficulty}
+                    source={source}
+                    topic={topic}
+                    pdfMeta={pdfMeta}
+                    pageFrom={pageFrom}
+                    pageTo={pageTo}
+                    loading={loadingQuiz}
+                    generatingAi={generatingAi}
+                    onSubjectChange={handleSubjectChange}
+                    onFormChange={handleFormChange}
+                    onChapterChange={setChapter}
+                    onModeChange={(m) => {
+                      setMode(m);
+                      setActiveTab("practice");
+                    }}
+                    onCountChange={setCount}
+                    onDifficultyChange={setDifficulty}
+                    onSourceChange={setSource}
+                    onTopicChange={setTopic}
+                    onPdfLoaded={(file, meta, from, to) => {
+                      setPdfFile(file);
+                      setPdfMeta(meta);
+                      setPageFrom(from);
+                      setPageTo(to);
+                    }}
+                    onPageRangeChange={(from, to) => {
+                      setPageFrom(from);
+                      setPageTo(to);
+                    }}
+                    onGenerate={() => void runGeneration()}
+                    onGenerateAi={() => void handleGenerateFreshAi()}
+                  />
+                </div>
 
-            <div className={session || activeTab === "notes" ? "order-1 lg:order-2" : "order-2"}>
-              {activeTab === "notes" ? (
-                <NotesView
-                  subject={subject}
-                  form={form}
-                  chapter={chapter}
-                  notes={notesList}
-                  loading={notesLoading}
-                  onSelectChapter={setChapter}
-                  onPractiseChapter={(ch) => {
-                    setChapter(ch);
-                    setMode("mcq");
-                    setCount(5);
-                    void runGeneration({ chapter: ch, mode: "mcq", count: 5, useSyllabus: true });
-                  }}
-                />
-              ) : (
-                <PracticeView
-                  key={session?.id ?? "home"}
-                  subjects={subjects}
-                  selectedSubject={subject}
-                  chapterStats={progress.chapterStats}
-                  bestStreak={progress.bestStreak}
-                  session={session}
-                  answers={answers}
-                  elapsedDone={elapsedDone}
-                  markResult={markResult}
-                  submittedAnswer={submittedAnswer}
-                  submittedImage={submittedImage}
-                  grading={grading}
-                  onSelectSubjectTile={(slug) => {
-                    handleSubjectChange(slug);
-                    setSession(null);
-                  }}
-                  onQuickStart={handleQuickStart}
-                  onAnswerMcq={handleAnswerMcq}
-                  onSubmitSubjective={(ans, img) => void handleSubmitSubjective(ans, img)}
-                  onLoadAnother={() => void runGeneration()}
-                  onGenerateFreshAi={() => void handleGenerateFreshAi()}
-                  generatingAi={generatingAi}
-                  onTryAnotherChapterEssay={() => {
-                    setChapter("");
-                    void runGeneration({ chapter: "", mode: "subjective" });
-                  }}
-                  onRetryMissed={handleRetryMissed}
-                  onOpenNotesFor={handleOpenNotesFor}
-                  onBackHome={() => {
-                    setSession(null);
-                    setMarkResult(null);
-                    setPinnedQuestion(null);
-                    setActiveTab("practice");
-                  }}
-                  onAskChatbot={handleAskAboutQuestion}
-                  compactGrid={chatDesktopOpen}
-                />
-              )}
-            </div>
-          </div>
-        )}
-      </main>
+                <div className={session || activeTab === "notes" ? "order-1 lg:order-2" : "order-2"}>
+                  {activeTab === "notes" ? (
+                    <NotesView
+                      subject={subject}
+                      form={form}
+                      chapter={chapter}
+                      notes={notesList}
+                      loading={notesLoading}
+                      onSelectChapter={setChapter}
+                      onPractiseChapter={(ch) => {
+                        setChapter(ch);
+                        setMode("mcq");
+                        setCount(5);
+                        void runGeneration({ chapter: ch, mode: "mcq", count: 5, useSyllabus: true });
+                      }}
+                    />
+                  ) : (
+                    <PracticeView
+                      key={session?.id ?? "home"}
+                      subjects={subjects}
+                      selectedSubject={subject}
+                      chapterStats={progress.chapterStats}
+                      bestStreak={progress.bestStreak}
+                      session={session}
+                      answers={answers}
+                      elapsedDone={elapsedDone}
+                      markResult={markResult}
+                      submittedAnswer={submittedAnswer}
+                      submittedImage={submittedImage}
+                      grading={grading}
+                      onSelectSubjectTile={(slug) => {
+                        handleSubjectChange(slug);
+                        setSession(null);
+                      }}
+                      onQuickStart={handleQuickStart}
+                      onAnswerMcq={handleAnswerMcq}
+                      onSubmitSubjective={(ans, img) => void handleSubmitSubjective(ans, img)}
+                      onLoadAnother={() => void runGeneration()}
+                      onGenerateFreshAi={() => void handleGenerateFreshAi()}
+                      generatingAi={generatingAi}
+                      onTryAnotherChapterEssay={() => {
+                        setChapter("");
+                        void runGeneration({ chapter: "", mode: "subjective" });
+                      }}
+                      onRetryMissed={handleRetryMissed}
+                      onOpenNotesFor={handleOpenNotesFor}
+                      onBackHome={() => {
+                        setSession(null);
+                        setMarkResult(null);
+                        setPinnedQuestion(null);
+                        setActiveTab("practice");
+                      }}
+                      onAskChatbot={handleAskAboutQuestion}
+                      compactGrid={chatDesktopOpen}
+                    />
+                  )}
+                </div>
+              </div>
+            )}
+          </main>
 
-      <footer className="mt-8 border-t border-slate-200 pt-4 text-center text-xs text-slate-500">
-        JomA+ SPM KSSM · {manifest.totals.subjects} Subjects · {manifest.totals.chapters} Audited
-        Chapters · {totalQ.toLocaleString()} Local Questions &amp; Revision Notes. Check anything
-        unclear with your teacher or KPM textbook.
-      </footer>
-      </div>
+          <footer className="mt-12 border-t border-stone-200/80 pt-5 text-xs text-stone-400">
+            JomA+ · KPM KSSM SPM · {manifest.totals.subjects} subjects · {manifest.totals.chapters}{" "}
+            chapters
+          </footer>
+        </div>
 
-      {/* Right-Side Context-Aware Gemini Study Chatbot */}
-      <GeminiChatSidebar
-        desktopOpen={chatDesktopOpen}
-        mobileOpen={chatMobileOpen}
-        onToggleDesktop={() => setChatDesktopOpen((v) => !v)}
-        onSetMobileOpen={setChatMobileOpen}
-        context={{
-          tab: activeTab,
-          subject:
-            activeTab === "labs"
-              ? activeLab.subjectName
-              : activeTab === "oral"
-                ? `${activeOral.subjectLabel} (${activeOral.paperCode})`
-                : (session?.subject.name ?? subject.name),
-          form:
-            activeTab === "labs"
-              ? activeLab.form
-              : activeTab === "oral"
-                ? activeOral.partLabel
-                : (session?.form ?? form),
-          chapter:
-            activeTab === "labs"
-              ? activeLab.chapter
-              : activeTab === "oral"
-                ? activeOral.title
-                : (session?.chapter ?? chapter),
-          language:
-            activeTab === "labs"
-              ? activeLab.languageTag.startsWith("BM")
-                ? "Bahasa Melayu"
-                : "English"
-              : activeTab === "oral"
-                ? activeOral.subject === "bm"
+        {/* Context-Aware AI Tutor Panel (opens on demand) */}
+        <GeminiChatSidebar
+          desktopOpen={chatDesktopOpen}
+          mobileOpen={chatMobileOpen}
+          onToggleDesktop={() => setChatDesktopOpen((v) => !v)}
+          onSetMobileOpen={setChatMobileOpen}
+          context={{
+            tab: activeTab,
+            subject:
+              activeTab === "labs"
+                ? activeLab.subjectName
+                : activeTab === "oral"
+                  ? `${activeOral.subjectLabel} (${activeOral.paperCode})`
+                  : (session?.subject.name ?? subject.name),
+            form:
+              activeTab === "labs"
+                ? activeLab.form
+                : activeTab === "oral"
+                  ? activeOral.partLabel
+                  : (session?.form ?? form),
+            chapter:
+              activeTab === "labs"
+                ? activeLab.chapter
+                : activeTab === "oral"
+                  ? activeOral.title
+                  : (session?.chapter ?? chapter),
+            language:
+              activeTab === "labs"
+                ? activeLab.languageTag.startsWith("BM")
                   ? "Bahasa Melayu"
                   : "English"
-                : (session?.subject.language ?? subject.language),
-          activeQuestion: autoActiveQuestion,
-        }}
-        pinnedQuestion={pinnedQuestion}
-        onClearPinnedQuestion={() => setPinnedQuestion(null)}
-        aiModelLabel={aiModelLabel}
-        focusTrigger={chatFocusTrigger}
-      />
+                : activeTab === "oral"
+                  ? activeOral.subject === "bm"
+                    ? "Bahasa Melayu"
+                    : "English"
+                  : (session?.subject.language ?? subject.language),
+            activeQuestion: autoActiveQuestion,
+          }}
+          pinnedQuestion={pinnedQuestion}
+          onClearPinnedQuestion={() => setPinnedQuestion(null)}
+          aiOnline={aiOnline}
+          focusTrigger={chatFocusTrigger}
+        />
+      </div>
 
       <MasteryModal
         open={masteryOpen}
@@ -1225,10 +1166,10 @@ export function JomAApp({ manifest }: JomAAppProps) {
         }}
       />
 
-      {/* Sticky Mobile Bottom Navigation Bar */}
+      {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile Navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-slate-200 bg-white/95 px-1 py-1.5 shadow-lg backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-stone-200 bg-white/95 px-1 py-1.5 backdrop-blur md:hidden"
       >
         {navItems.map((tab) => {
           const active = activeTab === tab.id;
@@ -1237,14 +1178,14 @@ export function JomAApp({ manifest }: JomAAppProps) {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition cursor-pointer ${
-                active ? "bg-indigo-50 text-indigo-700" : "text-slate-500"
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 text-[10px] font-semibold transition cursor-pointer ${
+                active ? "text-stone-900" : "text-stone-400"
               }`}
             >
               {tab.icon}
               <span>{tab.shortLabel}</span>
               {tab.badge ? (
-                <span className="absolute top-0.5 right-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white">
+                <span className="absolute top-0.5 right-2 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white">
                   {tab.badge}
                 </span>
               ) : null}

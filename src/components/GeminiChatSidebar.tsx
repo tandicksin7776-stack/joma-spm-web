@@ -13,7 +13,6 @@ import {
   Pin,
   RotateCcw,
   Send,
-  Sparkles,
   Volume2,
   VolumeX,
   X,
@@ -55,7 +54,7 @@ interface GeminiChatSidebarProps {
   context: ChatWorkspaceContext;
   pinnedQuestion: PinnedQuestionContext | null;
   onClearPinnedQuestion: () => void;
-  aiModelLabel: string;
+  aiOnline: boolean;
   focusTrigger: number;
 }
 
@@ -89,7 +88,7 @@ export function GeminiChatSidebar({
   context,
   pinnedQuestion,
   onClearPinnedQuestion,
-  aiModelLabel,
+  aiOnline,
   focusTrigger,
 }: GeminiChatSidebarProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -143,27 +142,25 @@ export function GeminiChatSidebar({
       ? [
           "Beri petunjuk untuk soalan ini",
           "Terangkan langkah demi langkah",
-          "Konsep / rumus mana terlibat?",
+          "Konsep atau rumus mana terlibat?",
           "Explain this in English",
         ]
       : [
           "Give me a hint first",
           "Explain this step by step",
-          "Which KSSM formula applies?",
+          "Which formula applies here?",
           "Terangkan dalam BM",
         ]
     : isBm
       ? [
-          `Ringkaskan bab ${context.chapter ? shortChapter(context.chapter) : context.subject}`,
-          "Tip penting skor A+ SPM",
-          "Beri 1 contoh soalan & jawapan",
-          "Cara mudah ingat rumus/fakta",
+          `Ringkaskan ${context.chapter ? shortChapter(context.chapter) : context.subject}`,
+          "Tip utama untuk bab ini",
+          "Beri satu contoh soalan & jawapan",
         ]
       : [
           `Summarize ${context.chapter ? shortChapter(context.chapter) : context.subject}`,
-          "Top SPM exam tips & common traps",
-          "Give me a worked example",
-          "Memory trick for key formulas",
+          "Common SPM mistakes in this topic",
+          "Walk through a worked example",
         ];
 
   async function handleImagePick(blob: Blob | null | undefined) {
@@ -233,8 +230,8 @@ export function GeminiChatSidebar({
     const displayText =
       text ||
       (isBm
-        ? "Semak jalan kerja / selesaikan soalan dalam gambar ini langkah demi langkah."
-        : "Check my working / solve the question in this photo step by step.");
+        ? "Semak jalan kerja atau selesaikan soalan dalam gambar ini langkah demi langkah."
+        : "Check my working or solve the question in this photo step by step.");
 
     msgSeqRef.current += 1;
     const userMsg: ChatMessage = {
@@ -264,7 +261,6 @@ export function GeminiChatSidebar({
           }
         : null;
 
-      // Send image payload on the latest message only to keep request body compact
       const apiMessages = nextHistory.slice(-12).map((m, idx, arr) => ({
         role: m.role,
         text: m.text,
@@ -285,11 +281,10 @@ export function GeminiChatSidebar({
       const replyText =
         data.reply || data.error || "Sorry, I couldn't respond just now. Please try again.";
       msgSeqRef.current += 1;
-      const replyId = `a_${msgSeqRef.current}`;
       setMessages((prev) => [
         ...prev,
         {
-          id: replyId,
+          id: `a_${msgSeqRef.current}`,
           role: "assistant",
           text: replyText,
           model: data.model,
@@ -298,15 +293,14 @@ export function GeminiChatSidebar({
       ]);
     } catch {
       msgSeqRef.current += 1;
-      const errId = `e_${msgSeqRef.current}`;
       setMessages((prev) => [
         ...prev,
         {
-          id: errId,
+          id: `e_${msgSeqRef.current}`,
           role: "assistant",
           text: isBm
-            ? "Tidak dapat menghubungi Gemini AI buat masa ini. Semak sambungan internet dan cuba lagi."
-            : "Could not reach Gemini AI right now. Check your connection and try again.",
+            ? "Tidak dapat berhubung buat masa ini. Semak sambungan internet dan cuba lagi."
+            : "Could not connect right now. Check your connection and try again.",
           mode: "offline",
         },
       ]);
@@ -332,22 +326,16 @@ export function GeminiChatSidebar({
     .join(" · ");
 
   const panelBody = (isMobileDrawer: boolean) => (
-    <div className="flex h-full flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-indigo-950/10">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#1e1b4b] via-[#312e81] to-[#4338ca] px-4 py-3 text-white">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="grid h-9 w-9 flex-none place-items-center rounded-xl border border-white/25 bg-white/15">
-            <Sparkles className="h-4.5 w-4.5 text-amber-200" />
-          </div>
-          <div className="min-w-0">
-            <div className="font-display truncate text-sm font-extrabold tracking-tight">
-              Gemini Study Buddy
-            </div>
-            <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-indigo-200">
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              <span className="truncate">{aiModelLabel} · Vision</span>
-            </div>
-          </div>
+    <div className="flex h-full flex-col overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
+      {/* Crisp Editorial Header */}
+      <div className="flex items-center justify-between gap-2 border-b border-stone-200 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <span
+            className={`inline-block h-2 w-2 rounded-full ${
+              aiOnline ? "bg-emerald-500" : "bg-stone-300"
+            }`}
+          />
+          <span className="text-sm font-semibold text-stone-900">AI Study Tutor</span>
         </div>
         <div className="flex items-center gap-1">
           {messages.length > 0 && (
@@ -360,9 +348,9 @@ export function GeminiChatSidebar({
                 }
                 setSpeakingId(null);
               }}
-              title="Clear chat"
-              aria-label="Clear chat"
-              className="grid h-8 w-8 place-items-center rounded-lg text-indigo-100 transition hover:bg-white/15 hover:text-white cursor-pointer"
+              title="Clear conversation"
+              aria-label="Clear conversation"
+              className="grid h-7 w-7 place-items-center rounded-md text-stone-400 transition hover:bg-stone-100 hover:text-stone-800 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -370,41 +358,37 @@ export function GeminiChatSidebar({
           <button
             type="button"
             onClick={() => (isMobileDrawer ? onSetMobileOpen(false) : onToggleDesktop())}
-            title={isMobileDrawer ? "Close chatbot" : "Hide chatbot"}
-            aria-label={isMobileDrawer ? "Close chatbot" : "Hide chatbot"}
-            className="grid h-8 w-8 place-items-center rounded-lg text-indigo-100 transition hover:bg-white/15 hover:text-white cursor-pointer"
+            title={isMobileDrawer ? "Close tutor" : "Hide tutor"}
+            aria-label={isMobileDrawer ? "Close tutor" : "Hide tutor"}
+            className="grid h-7 w-7 place-items-center rounded-md text-stone-400 transition hover:bg-stone-100 hover:text-stone-800 cursor-pointer"
           >
-            {isMobileDrawer ? (
-              <X className="h-4 w-4" />
-            ) : (
-              <PanelRightClose className="h-4 w-4" />
-            )}
+            {isMobileDrawer ? <X className="h-4 w-4" /> : <PanelRightClose className="h-4 w-4" />}
           </button>
         </div>
       </div>
 
-      {/* Live Page Context Bar */}
-      <div className="border-b border-indigo-100 bg-indigo-50/70 px-3.5 py-2">
+      {/* Subtle Context Strip */}
+      <div className="border-b border-stone-100 bg-[#FAF9F6] px-3.5 py-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 truncate text-[11px] font-bold text-indigo-900">
-            📍 {contextLabel}
-          </div>
-          <label className="flex flex-none items-center gap-1.5 text-[10.5px] font-bold text-indigo-700 cursor-pointer select-none">
+          <span className="min-w-0 truncate text-[11px] font-medium text-stone-600">
+            {contextLabel}
+          </span>
+          <label className="flex flex-none items-center gap-1.5 text-[11px] font-medium text-stone-500 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={includeContext}
               onChange={(e) => setIncludeContext(e.target.checked)}
-              className="h-3.5 w-3.5 rounded accent-indigo-600 cursor-pointer"
+              className="h-3.5 w-3.5 rounded accent-stone-900 cursor-pointer"
             />
             Context
           </label>
         </div>
         {includeContext && effectiveQuestion && (
-          <div className="mt-1.5 flex items-center justify-between gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-[11px] text-slate-700">
-            <span className="flex min-w-0 items-center gap-1 truncate font-semibold">
-              <Pin className="h-3 w-3 flex-none text-indigo-600" />
+          <div className="mt-1.5 flex items-center justify-between gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] text-stone-600">
+            <span className="flex min-w-0 items-center gap-1 truncate">
+              <Pin className="h-3 w-3 flex-none text-teal-700" />
               <span className="truncate">
-                <strong className="text-indigo-700">{effectiveQuestion.label}:</strong>{" "}
+                <strong className="font-semibold text-stone-900">{effectiveQuestion.label}:</strong>{" "}
                 {effectiveQuestion.question}
               </span>
             </span>
@@ -414,7 +398,7 @@ export function GeminiChatSidebar({
                 onClick={onClearPinnedQuestion}
                 title="Unpin question"
                 aria-label="Unpin question"
-                className="flex-none rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                className="flex-none rounded p-0.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700 cursor-pointer"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -424,38 +408,26 @@ export function GeminiChatSidebar({
       </div>
 
       {/* Messages */}
-      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-3.5 py-3.5">
+      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-3.5 py-4">
         {messages.length === 0 ? (
-          <div className="space-y-3">
-            <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/80 to-white p-3.5 text-xs leading-relaxed text-slate-700">
-              <div className="font-bold text-indigo-900">
-                👋 {isBm ? "Ada masalah dengan soalan atau bab ini?" : "Stuck on a question or working?"}
-              </div>
-              <p className="mt-1 text-slate-600">
-                {isBm
-                  ? "Taip, cakap 🎤, atau muat naik/tampal foto 📸 jalan kerja tulisan tangan atau soalan buku teks anda!"
-                  : "Type, speak 🎤, or snap/paste a photo 📸 of your handwritten working or textbook question!"}
-              </p>
-            </div>
-
-            <div>
-              <div className="mb-1.5 text-[10.5px] font-extrabold tracking-wider text-slate-400 uppercase">
-                {isBm ? "Soalan Pantas" : "Quick prompts"}
-              </div>
-              <div className="flex flex-col gap-1.5">
-                {quickPrompts.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => void sendMessage(chip)}
-                    disabled={sending}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-800 cursor-pointer"
-                  >
-                    <span>{chip}</span>
-                    <Sparkles className="h-3 w-3 flex-none text-indigo-400" />
-                  </button>
-                ))}
-              </div>
+          <div className="space-y-4">
+            <p className="text-xs leading-relaxed text-stone-500">
+              {isBm
+                ? "Tanya tentang soalan ini, tampal gambar jalan kerja tulisan tangan, atau pilih cadangan di bawah."
+                : "Ask about this question, upload or paste a photo of your working, or start with a prompt below."}
+            </p>
+            <div className="flex flex-col gap-1.5">
+              {quickPrompts.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => void sendMessage(chip)}
+                  disabled={sending}
+                  className="rounded-lg border border-stone-200 bg-white px-3 py-2 text-left text-xs font-medium text-stone-700 transition hover:border-stone-400 hover:bg-stone-50 cursor-pointer"
+                >
+                  {chip}
+                </button>
+              ))}
             </div>
           </div>
         ) : (
@@ -465,10 +437,10 @@ export function GeminiChatSidebar({
               className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}
             >
               <div
-                className={`max-w-[92%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed ${
+                className={`max-w-[92%] whitespace-pre-wrap rounded-xl px-3.5 py-2.5 text-[13px] leading-relaxed ${
                   m.role === "user"
-                    ? "rounded-br-sm bg-indigo-600 font-medium text-white shadow-sm"
-                    : "rounded-bl-sm border border-slate-200 bg-slate-50 text-slate-800"
+                    ? "bg-stone-900 text-white"
+                    : "border border-stone-200 bg-[#FAF9F6] text-stone-800"
                 }`}
               >
                 {m.imageUrl && (
@@ -476,20 +448,17 @@ export function GeminiChatSidebar({
                   <img
                     src={m.imageUrl}
                     alt="Uploaded student question or handwritten working"
-                    className="mb-2 max-h-44 w-full rounded-xl border border-white/20 object-contain bg-white"
+                    className="mb-2 max-h-44 w-full rounded-lg border border-stone-200 bg-white object-contain"
                   />
                 )}
                 {m.text}
               </div>
               {m.role === "assistant" && (
-                <div className="mt-1 flex items-center gap-2.5 px-1 text-[10px] font-semibold text-slate-400">
-                  <span>
-                    {m.mode === "ai" && m.model ? `✨ ${m.model}` : "⚡ Offline tip"}
-                  </span>
+                <div className="mt-1 flex items-center gap-3 px-1 text-[10.5px] font-medium text-stone-400">
                   <button
                     type="button"
                     onClick={() => toggleSpeak(m.id, m.text)}
-                    className="inline-flex items-center gap-0.5 text-slate-400 transition hover:text-indigo-600 cursor-pointer"
+                    className="inline-flex items-center gap-1 transition hover:text-stone-700 cursor-pointer"
                   >
                     {speakingId === m.id ? (
                       <>
@@ -504,7 +473,7 @@ export function GeminiChatSidebar({
                   <button
                     type="button"
                     onClick={() => handleCopy(m.id, m.text)}
-                    className="inline-flex items-center gap-0.5 text-slate-400 transition hover:text-indigo-600 cursor-pointer"
+                    className="inline-flex items-center gap-1 transition hover:text-stone-700 cursor-pointer"
                   >
                     {copiedId === m.id ? (
                       <>
@@ -524,26 +493,26 @@ export function GeminiChatSidebar({
 
         {sending && (
           <div className="flex items-start">
-            <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs font-semibold text-indigo-800">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
-              Gemini is thinking…
+            <div className="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-[#FAF9F6] px-3 py-2 text-xs font-medium text-stone-600">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-stone-500" />
+              Thinking…
             </div>
           </div>
         )}
       </div>
 
-      {/* Quick follow-up chips once chat has started */}
+      {/* Follow-up chips */}
       {messages.length > 0 && !sending && (
-        <div className="flex gap-1.5 overflow-x-auto border-t border-slate-100 bg-slate-50/70 px-3 py-1.5">
+        <div className="flex gap-1.5 overflow-x-auto border-t border-stone-100 px-3 py-1.5">
           {(isBm
-            ? ["Terangkan lagi mudah", "Beri contoh lain", "In English"]
+            ? ["Terangkan lebih mudah", "Beri contoh lain", "In English"]
             : ["Explain simpler", "Give an example", "Dalam BM"]
           ).map((chip) => (
             <button
               key={chip}
               type="button"
               onClick={() => void sendMessage(chip)}
-              className="flex-none rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer"
+              className="flex-none rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-900 cursor-pointer"
             >
               {chip}
             </button>
@@ -557,39 +526,36 @@ export function GeminiChatSidebar({
           e.preventDefault();
           void sendMessage();
         }}
-        className="border-t border-slate-200 bg-white p-3"
+        className="border-t border-stone-200 bg-white p-3"
       >
-        {/* Attached Photo Preview */}
         {attachedImg && (
-          <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-2">
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-stone-200 bg-[#FAF9F6] p-2">
             <div className="flex min-w-0 items-center gap-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={attachedImg.dataUrl}
                 alt="Attached preview"
-                className="h-11 w-11 flex-none rounded-lg border border-indigo-200 bg-white object-cover"
+                className="h-10 w-10 flex-none rounded-md border border-stone-200 bg-white object-cover"
               />
               <div className="min-w-0">
-                <div className="truncate text-[11px] font-extrabold text-indigo-900">
-                  📸 Photo ready for Gemini Vision
+                <div className="truncate text-[11px] font-semibold text-stone-800">
+                  Photo attached
                 </div>
-                <div className="text-[10px] font-medium text-indigo-700">
-                  Ask a question or press Send to solve/check
-                </div>
+                <div className="text-[10px] text-stone-500">Ready to check or solve</div>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setAttachedImg(null)}
               aria-label="Remove attached photo"
-              className="grid h-6 w-6 flex-none place-items-center rounded-lg text-slate-500 hover:bg-white hover:text-rose-600 cursor-pointer"
+              className="grid h-6 w-6 flex-none place-items-center rounded text-stone-400 hover:bg-stone-200 hover:text-stone-700 cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
         )}
         {photoError && (
-          <div className="mb-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700">
+          <div className="mb-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-medium text-rose-700">
             {photoError}
           </div>
         )}
@@ -611,9 +577,9 @@ export function GeminiChatSidebar({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={sending}
-            title="Snap or upload a photo of handwritten working / question"
-            aria-label="Upload photo for Gemini Vision"
-            className="grid h-10 w-10 flex-none place-items-center rounded-xl border border-slate-300 bg-slate-50 text-slate-600 transition hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50 cursor-pointer"
+            title="Upload photo of handwritten working or question"
+            aria-label="Upload photo"
+            className="grid h-9 w-9 flex-none place-items-center rounded-lg border border-stone-200 bg-stone-50 text-stone-600 transition hover:border-stone-300 hover:text-stone-900 disabled:opacity-50 cursor-pointer"
           >
             <Camera className="h-4 w-4" />
           </button>
@@ -625,10 +591,10 @@ export function GeminiChatSidebar({
               disabled={sending}
               title={listening ? "Stop voice input" : "Speak your question"}
               aria-label={listening ? "Stop voice input" : "Speak your question"}
-              className={`grid h-10 w-10 flex-none place-items-center rounded-xl border transition cursor-pointer ${
+              className={`grid h-9 w-9 flex-none place-items-center rounded-lg border transition cursor-pointer ${
                 listening
                   ? "animate-pulse border-rose-500 bg-rose-50 text-rose-600"
-                  : "border-slate-300 bg-slate-50 text-slate-600 hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700"
+                  : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300 hover:text-stone-900"
               }`}
             >
               {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
@@ -637,7 +603,7 @@ export function GeminiChatSidebar({
 
           <textarea
             ref={inputRef}
-            rows={2}
+            rows={1}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onPaste={(e) => {
@@ -666,27 +632,20 @@ export function GeminiChatSidebar({
                   ? "Sedang mendengar…"
                   : "Listening…"
                 : isBm
-                  ? "Taip, cakap, atau tampal gambar…"
-                  : "Ask, speak, or paste a photo…"
+                  ? "Tanya atau tampal gambar…"
+                  : "Ask a question or paste photo…"
             }
-            className="max-h-28 min-h-[42px] flex-1 resize-none rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            className="max-h-28 min-h-[38px] flex-1 resize-none rounded-lg border border-stone-200 bg-[#FAF9F6] px-3 py-2 text-[13px] text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:bg-white focus:outline-none"
           />
 
           <button
             type="submit"
             disabled={sending || (!draft.trim() && !attachedImg)}
-            aria-label="Send message to Gemini AI"
-            className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/25 transition hover:from-indigo-700 hover:to-violet-700 disabled:opacity-45 cursor-pointer"
+            aria-label="Send message"
+            className="grid h-9 w-9 flex-none place-items-center rounded-lg bg-stone-900 text-white transition hover:bg-stone-800 disabled:opacity-40 cursor-pointer"
           >
-            {sending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
-            )}
+            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </button>
-        </div>
-        <div className="mt-1.5 text-center text-[10px] font-medium text-slate-400">
-          KPM KSSM · Snap photo 📸, speak 🎤, or type
         </div>
       </form>
     </div>
@@ -694,52 +653,40 @@ export function GeminiChatSidebar({
 
   return (
     <>
-      {/* Desktop Docked Right-Side Panel (xl and above) */}
+      {/* Desktop Docked Right Panel (xl+, opened on demand) */}
       {desktopOpen && (
         <aside
-          aria-label="Gemini Study Chatbot"
-          className="sticky top-4 hidden h-[calc(100vh-2rem)] w-[335px] flex-none xl:block 2xl:w-[365px]"
+          aria-label="AI Study Tutor"
+          className="sticky top-20 hidden h-[calc(100vh-6.5rem)] w-[340px] flex-none xl:block"
         >
           {panelBody(false)}
         </aside>
       )}
 
-      {/* Desktop Re-Open Floating Pill (only when collapsed on xl+) */}
-      {!desktopOpen && (
-        <button
-          type="button"
-          onClick={onToggleDesktop}
-          className="fixed right-5 bottom-5 z-40 hidden items-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-600 px-4 py-3 text-sm font-extrabold text-white shadow-xl shadow-indigo-900/30 transition hover:-translate-y-0.5 hover:shadow-2xl xl:inline-flex cursor-pointer"
-        >
-          <Sparkles className="h-4 w-4 text-amber-200" />
-          Ask Gemini AI
-        </button>
-      )}
-
-      {/* Mobile & Tablet Floating Launcher Pill (below xl) */}
+      {/* Mobile & Tablet Floating Button */}
       {!mobileOpen && (
         <button
           type="button"
           onClick={() => onSetMobileOpen(true)}
-          aria-label="Open Gemini AI Chatbot"
-          className="fixed right-4 bottom-20 z-40 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-600 px-4 py-3 text-sm font-extrabold text-white shadow-xl shadow-indigo-900/30 transition hover:-translate-y-0.5 md:bottom-5 xl:hidden cursor-pointer"
+          aria-label="Open AI Tutor"
+          className="fixed right-4 bottom-20 z-40 inline-flex items-center gap-1.5 rounded-full bg-stone-900 px-3.5 py-2.5 text-xs font-semibold text-white shadow-lg transition hover:bg-stone-800 md:bottom-5 xl:hidden cursor-pointer"
         >
-          <MessageSquare className="h-4 w-4 text-amber-200" />
-          Ask Gemini AI
+          <MessageSquare className="h-3.5 w-3.5" />
+          AI Tutor
         </button>
       )}
 
-      {/* Mobile & Tablet Slide-Over Drawer (below xl) */}
+      {/* Mobile & Tablet Slide-Over Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 xl:hidden">
           <div
             aria-hidden="true"
             onClick={() => onSetMobileOpen(false)}
-            className="absolute inset-0 bg-slate-950/40 backdrop-blur-[1px]"
+            className="absolute inset-0 bg-stone-950/35 backdrop-blur-[1px]"
           />
           <aside
-            aria-label="Gemini Study Chatbot"
-            className="fixed inset-x-3 top-14 bottom-20 z-10 sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-4 sm:w-[390px]"
+            aria-label="AI Study Tutor"
+            className="fixed inset-x-3 top-14 bottom-20 z-10 sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-4 sm:w-[380px]"
           >
             {panelBody(true)}
           </aside>

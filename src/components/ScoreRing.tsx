@@ -7,15 +7,15 @@ interface ScoreRingProps {
   size?: number;
 }
 
-export function ScoreRing({ value, total, label, size = 92 }: ScoreRingProps) {
+export function ScoreRing({ value, total, label, size = 76 }: ScoreRingProps) {
   const frac = total > 0 ? Math.max(0, Math.min(1, value / total)) : 0;
   const pct = Math.round(frac * 100);
-  const stroke = 9;
+  const stroke = 6;
   const r = (size - stroke) / 2;
   const circ = 2 * Math.PI * r;
   const offset = circ * (1 - frac);
   const color =
-    frac >= 0.8 ? "#16a34a" : frac >= 0.5 ? "#4f46e5" : frac > 0 ? "#d97706" : "#cbd5e1";
+    frac >= 0.8 ? "#059669" : frac >= 0.5 ? "#0f766e" : frac > 0 ? "#d97706" : "#d6d3d1";
 
   return (
     <div
@@ -29,7 +29,7 @@ export function ScoreRing({ value, total, label, size = 92 }: ScoreRingProps) {
           cy={size / 2}
           r={r}
           fill="#ffffff"
-          stroke="#e2e8f0"
+          stroke="#e7e5e4"
           strokeWidth={stroke}
         />
         <circle
@@ -46,8 +46,8 @@ export function ScoreRing({ value, total, label, size = 92 }: ScoreRingProps) {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center leading-tight">
-        <span className="font-display text-xl font-extrabold text-slate-900">{pct}%</span>
-        <span className="mt-0.5 text-[11px] font-bold text-slate-500">{label}</span>
+        <span className="font-mono text-base font-bold text-stone-900">{pct}%</span>
+        <span className="mt-0.5 text-[10px] font-medium text-stone-500">{label}</span>
       </div>
     </div>
   );

@@ -1,13 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Outfit, Plus_Jakarta_Sans } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { PwaRegister } from "@/components/PwaRegister";
 import "./globals.css";
-
-const outfit = Outfit({
-  variable: "--font-outfit",
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
-});
 
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
@@ -15,22 +9,28 @@ const jakarta = Plus_Jakarta_Sans({
   weight: ["400", "500", "600", "700", "800"],
 });
 
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-mono",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+});
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://joma-spm-web.vercel.app"),
-  title: "JomA+ · SPM KSSM Question Bank & Revision Hub",
+  title: "JomA+ — SPM KSSM Revision & Practice",
   description:
-    "Instant SPM KSSM practice with 4,158 verified questions across 16 subjects & 378 chapters, Quick Revision Notes & Formulas, Timed Mock Exams, Mistake Review, and DELIMa PDF matching.",
+    "Focused SPM KSSM practice across 16 subjects and 378 chapters: MCQs, structured essays, quick notes & formulas, timed mock exams, Paper 3 labs, and BM/English oral practice.",
   manifest: "/manifest.json",
   openGraph: {
-    title: "JomA+ · SPM KSSM Question Bank & Revision Hub",
+    title: "JomA+ — SPM KSSM Revision & Practice",
     description:
-      "16 KSSM subjects · 378 chapters · 4,158 verified questions · 1,692 formulas · Timed SPM Mock Exams & Offline PWA.",
+      "16 KSSM subjects · 378 chapters · 4,158 verified questions · Timed SPM Mock Exams, Paper 3 Labs & Oral Practice.",
     type: "website",
     siteName: "JomA+ SPM",
   },
   twitter: {
     card: "summary_large_image",
-    title: "JomA+ · SPM KSSM Question Bank & Revision Hub",
+    title: "JomA+ — SPM KSSM Revision & Practice",
     description:
       "16 KSSM subjects · 378 chapters · 4,158 verified questions · Timed SPM Mock Exams & Revision Notes.",
   },
@@ -50,15 +50,18 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#4f46e5",
+  themeColor: "#FAF9F6",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${outfit.variable} ${jakarta.variable} h-full antialiased`}>
-      <body className="min-h-full bg-[#f8fafc] text-[#0f172a] font-sans selection:bg-indigo-100 selection:text-indigo-900">
+    <html
+      lang="en"
+      className={`${jakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}
+    >
+      <body className="min-h-full bg-[#FAF9F6] text-stone-900 font-sans selection:bg-teal-100 selection:text-teal-950">
         <PwaRegister />
         {children}
       </body>
