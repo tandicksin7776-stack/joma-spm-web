@@ -868,9 +868,9 @@ export function JomAApp({ manifest }: JomAAppProps) {
     >
       {/* Top Navigation Bar — Engaging Outside, Quiet & Minimal Inside */}
       <header className="sticky top-0 z-30 border-b-[1.5px] border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-[1260px] items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-[1340px] items-center justify-between gap-2 px-4 sm:px-6">
           {/* Brand + Nav */}
-          <div className="flex items-center gap-6">
+          <div className="flex min-w-0 items-center gap-3 lg:gap-4">
             <button
               type="button"
               onClick={() => {
@@ -879,10 +879,10 @@ export function JomAApp({ manifest }: JomAAppProps) {
                 setSubjectStudioOpen(false);
                 setMarkResult(null);
               }}
-              className="group flex items-center gap-2.5 text-left cursor-pointer"
+              className="group flex shrink-0 items-center gap-2 whitespace-nowrap text-left cursor-pointer"
             >
               <span
-                className={`font-display grid h-8 w-8 place-items-center rounded-xl text-xs font-extrabold text-white transition ${
+                className={`font-display grid h-8 w-8 shrink-0 place-items-center rounded-xl text-xs font-extrabold text-white transition ${
                   inMinimalistZone
                     ? "bg-slate-900"
                     : "cel-btn-sm bg-indigo-600"
@@ -890,12 +890,12 @@ export function JomAApp({ manifest }: JomAAppProps) {
               >
                 A+
               </span>
-              <span className="font-display text-lg font-extrabold tracking-tight text-slate-900">
+              <span className="font-display whitespace-nowrap text-lg font-extrabold tracking-tight text-slate-900">
                 Jom A+
               </span>
             </button>
 
-            <nav aria-label="Main Navigation" className="hidden items-center gap-1 md:flex">
+            <nav aria-label="Main Navigation" className="hidden items-center gap-0.5 md:flex">
               {navItems.map((tab) => {
                 const active = activeTab === tab.id;
                 return (
@@ -909,7 +909,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
                       }
                       setActiveTab(tab.id);
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[13px] font-bold transition cursor-pointer ${
+                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[13px] font-bold transition cursor-pointer ${
                       active
                         ? inMinimalistZone
                           ? "bg-slate-100 text-slate-900"
@@ -930,7 +930,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
           </div>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             {/* Persistent Anime Study Radio BGM Pill (plays seamlessly across all tabs!) */}
             <AnimeBgmPlayer ref={bgmRef} minimalist={inMinimalistZone} />
 
@@ -940,7 +940,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
                 type="button"
                 onClick={handleToggleFocusTimer}
                 title={focusRunning ? "Pause Focus Domain" : "Resume Focus Domain"}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 font-mono text-xs font-bold transition cursor-pointer ${
+                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 font-mono text-xs font-bold transition cursor-pointer ${
                   focusRunning
                     ? "border-emerald-300 bg-emerald-50 text-emerald-800"
                     : "border-amber-300 bg-amber-50 text-amber-800"
@@ -958,7 +958,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
                   type="button"
                   onClick={() => setMasteryOpen(true)}
                   title={`${rankInfo.rank.title} · Open Scholar Profile`}
-                  className="inline-flex items-center gap-2 rounded-xl border-[1.5px] border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-extrabold text-slate-900 transition hover:border-amber-400 hover:bg-amber-100/80 cursor-pointer"
+                  className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border-[1.5px] border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-extrabold text-slate-900 transition hover:border-amber-400 hover:bg-amber-100/80 cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-1 text-orange-600">
                     <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" />
@@ -978,7 +978,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
                 <button
                   type="button"
                   onClick={() => setStudyPlanOpen(true)}
-                  className="hidden items-center gap-1.5 rounded-xl border-[1.5px] border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-indigo-400 hover:text-indigo-700 sm:inline-flex cursor-pointer"
+                  className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border-[1.5px] border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-indigo-400 hover:text-indigo-700 lg:inline-flex cursor-pointer"
                 >
                   <Calendar className="h-3.5 w-3.5 text-indigo-500" />
                   <span>Plan</span>
@@ -989,7 +989,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
                     <button
                       type="button"
                       onClick={() => setCommunityModal({ open: true, tab: "leaderboard" })}
-                      className="hidden items-center gap-1.5 rounded-xl border-[1.5px] border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-amber-400 hover:text-amber-700 lg:inline-flex cursor-pointer"
+                      className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border-[1.5px] border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-amber-400 hover:text-amber-700 xl:inline-flex cursor-pointer"
                     >
                       <Trophy className="h-3.5 w-3.5 text-amber-500" />
                       <span>Rank</span>
@@ -997,7 +997,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
                     <button
                       type="button"
                       onClick={() => setCommunityModal({ open: true, tab: "account" })}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border-[1.5px] px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border-[1.5px] px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                         authUser
                           ? "border-emerald-300 bg-emerald-50 text-emerald-800"
                           : "border-slate-200 bg-white text-slate-700 hover:border-indigo-400 hover:text-indigo-700"
@@ -1022,7 +1022,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
                   setChatMobileOpen((v) => !v);
                 }
               }}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                 inMinimalistZone
                   ? chatDesktopOpen || chatMobileOpen
                     ? "border border-slate-900 bg-slate-900 text-white"

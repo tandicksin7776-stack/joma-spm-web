@@ -277,7 +277,7 @@ export function AnimeBgmPlayer({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Open Anime BGM Music Player"
-        className={`inline-flex items-center gap-1.5 rounded-xl border-[1.5px] px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+        className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border-[1.5px] px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
           isPlaying
             ? "border-indigo-400 bg-indigo-50 text-indigo-800 shadow-[2px_2px_0_rgba(79,70,229,0.2)]"
             : minimalist
@@ -305,16 +305,16 @@ export function AnimeBgmPlayer({
         )}
       </button>
 
-      {/* Persistent Floating Anime Study Radio Deck (CSS-toggled so music never cuts when closed!) */}
+      {/* Persistent Floating Anime Study Radio Deck (moves offscreen when minimized so OOPIF never paints a ghost box while audio persists!) */}
       <div
-        role="dialog"
+        role={open ? "dialog" : undefined}
         aria-label="Anime Study BGM Radio"
         aria-hidden={!open}
-        className={`fixed top-[68px] right-3 z-50 w-[330px] max-w-[calc(100vw-1.5rem)] origin-top-right rounded-2xl border-2 border-slate-900 bg-white shadow-[5px_5px_0_#0F172A] transition duration-150 sm:right-6 ${
+        className={
           open
-            ? "pointer-events-auto scale-100 opacity-100"
-            : "pointer-events-none scale-95 opacity-0"
-        }`}
+            ? "fixed top-[68px] right-3 z-50 w-[330px] max-w-[calc(100vw-1.5rem)] rounded-2xl border-2 border-slate-900 bg-white shadow-[5px_5px_0_#0F172A] sm:right-6"
+            : "pointer-events-none fixed -left-[9999px] top-0 h-px w-px overflow-hidden opacity-0"
+        }
       >
         {/* Deck Header */}
         <div className="campus-stripes flex items-center justify-between gap-2 rounded-t-2xl border-b border-slate-200 bg-indigo-50/80 px-4 py-3">
