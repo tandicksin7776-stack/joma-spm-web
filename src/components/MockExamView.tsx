@@ -36,6 +36,7 @@ interface MockExamViewProps {
   examHistory: ExamRecord[];
   onExamComplete: (record: ExamRecord, questions: McqQuestion[], answers: Record<number, Letter>) => void;
   onOpenNotesFor: (slug: string, form: string, chapter: string) => void;
+  onRunningChange?: (running: boolean) => void;
 }
 
 export function MockExamView({
@@ -45,6 +46,7 @@ export function MockExamView({
   examHistory,
   onExamComplete,
   onOpenNotesFor,
+  onRunningChange,
 }: MockExamViewProps) {
   const [selectedSlug, setSelectedSlug] = useState(defaultSubject.slug);
   const [formChoice, setFormChoice] = useState<string>("ALL");
@@ -71,6 +73,11 @@ export function MockExamView({
     (sum, f) => sum + (subject.chapters[f]?.length || 0) * 10,
     0
   );
+
+  useEffect(() => {
+    onRunningChange?.(stage === "running");
+    return () => onRunningChange?.(false);
+  }, [stage, onRunningChange]);
 
   useEffect(() => {
     if (stage !== "running") return;

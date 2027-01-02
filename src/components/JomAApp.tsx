@@ -104,6 +104,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const [focusDurationMin, setFocusDurationMin] = useState<number>(25);
   const [focusRemaining, setFocusRemaining] = useState<number>(25 * 60);
   const [focusRunning, setFocusRunning] = useState<boolean>(false);
+  const [mockExamRunning, setMockExamRunning] = useState<boolean>(false);
 
   // Active Practice session state
   const [session, setSession] = useState<ActiveQuizSession | null>(null);
@@ -846,9 +847,11 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const rankInfo = getScholarRank(liveProgress.xp);
   const academyStars = getTotalAcademyStars(subjects, liveProgress.chapterStats);
 
-  // Strict Minimalist Zone detector: Quiz sessions & Study Notes strip away gamification HUD
+  // Strict Minimalist Zone detector: Quiz sessions, live Mock Papers & Study Notes strip away gamification HUD
   const inMinimalistZone =
-    activeTab === "notes" || (activeTab === "practice" && session !== null);
+    activeTab === "notes" ||
+    (activeTab === "practice" && session !== null) ||
+    (activeTab === "mock" && mockExamRunning);
   const focusActive = focusRunning || focusRemaining < focusDurationMin * 60;
 
   return (
@@ -1053,6 +1056,7 @@ export function JomAApp({ manifest }: JomAAppProps) {
                 examHistory={progress.examHistory}
                 onExamComplete={handleExamComplete}
                 onOpenNotesFor={handleOpenNotesFor}
+                onRunningChange={setMockExamRunning}
               />
             ) : activeTab === "labs" ? (
               <Paper3LabView
