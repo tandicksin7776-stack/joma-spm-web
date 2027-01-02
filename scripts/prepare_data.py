@@ -57,6 +57,10 @@ for subj in syllabus.SUBJECTS:
     icon, short, accent, tint, category = STYLE[subj]
     forms = syllabus.forms_of(subj)
     paper_obj, paper_written = syllabus.PAPERS[subj]
+    if slug == "geografi" and not paper_written:
+        paper_obj, paper_written = "Kertas 1", "Kertas 2"
+    elif slug == "sains-komputer" and not paper_written:
+        paper_obj, paper_written = None, "Kertas 1"
 
     subj_q_forms: dict = {}
     subj_n_forms: dict = {}
