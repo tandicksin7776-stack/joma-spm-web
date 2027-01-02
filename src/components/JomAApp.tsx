@@ -61,6 +61,7 @@ import type {
   ProgressState,
   SubjectMeta,
 } from "@/lib/types";
+import { AnimeBgmPlayer, type AnimeBgmPlayerHandle } from "./AnimeBgmPlayer";
 import { CommunityModal } from "./CommunityModal";
 import { GeminiChatSidebar, type PinnedQuestionContext } from "./GeminiChatSidebar";
 import { MasteryModal } from "./MasteryModal";
@@ -100,10 +101,12 @@ export function JomAApp({ manifest }: JomAAppProps) {
   const [pageFrom, setPageFrom] = useState<number>(1);
   const [pageTo, setPageTo] = useState<number>(10);
 
-  // Focus Domain (25m) live study timer
+  // Focus Domain (25m) live study timer + BGM ref
   const [focusDurationMin, setFocusDurationMin] = useState<number>(25);
   const [focusRemaining, setFocusRemaining] = useState<number>(25 * 60);
   const [focusRunning, setFocusRunning] = useState<boolean>(false);
+  const [focusPlayBgm, setFocusPlayBgm] = useState<boolean>(true);
+  const bgmRef = useRef<AnimeBgmPlayerHandle | null>(null);
   const [mockExamRunning, setMockExamRunning] = useState<boolean>(false);
 
   // Active Practice session state
@@ -269,9 +272,12 @@ export function JomAApp({ manifest }: JomAAppProps) {
     if (focusRemaining === 0) {
       setFocusRemaining(focusDurationMin * 60);
       setFocusRunning(true);
+      if (focusPlayBgm) bgmRef.current?.startPlaying();
       return;
     }
-    setFocusRunning((r) => !r);
+    const next = !focusRunning;
+    setFocusRunning(next);
+    if (next && focusPlayBgm) bgmRef.current?.startPlaying();
   }
 
   function handleResetFocusTimer() {
@@ -924,7 +930,10 @@ export function JomAApp({ manifest }: JomAAppProps) {
           </div>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {/* Persistent Anime Study Radio BGM Pill (plays seamlessly across all tabs!) */}
+            <AnimeBgmPlayer ref={bgmRef} minimalist={inMinimalistZone} />
+
             {/* Persistent Focus Domain Countdown Pill when active */}
             {focusActive && (
               <button
@@ -1129,6 +1138,8 @@ export function JomAApp({ manifest }: JomAAppProps) {
                 focusDurationMin={focusDurationMin}
                 focusRemaining={focusRemaining}
                 focusRunning={focusRunning}
+                focusPlayBgm={focusPlayBgm}
+                onToggleFocusPlayBgm={() => setFocusPlayBgm((v) => !v)}
                 onSelectFocusPreset={handleSelectFocusPreset}
                 onToggleFocusTimer={handleToggleFocusTimer}
                 onResetFocusTimer={handleResetFocusTimer}

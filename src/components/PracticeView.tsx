@@ -11,9 +11,9 @@ import {
   ChevronUp,
   FileText,
   Flame,
-  ImagePlus,
   Loader2,
   MessageSquare,
+  Music2,
   Pause,
   PenLine,
   Play,
@@ -65,10 +65,10 @@ import { NoteCard } from "./NoteCard";
 import { ScoreRing } from "./ScoreRing";
 
 /**
- * Drop your custom Malaysian-uniform anime mascot art into `public/mascot.png`
- * and set this constant to `"/mascot.png"` to display it inside the A+ Study Buddy card.
+ * Original Malaysian-uniform anime study buddy art ("Aina").
+ * Replace `public/mascot-aina.webp` or change this path anytime to swap in your own character art.
  */
-const MASCOT_AVATAR_URL: string | null = null;
+const MASCOT_AVATAR_URL = "/mascot-aina.webp";
 
 const LETTERS: Letter[] = ["A", "B", "C", "D"];
 const COUNTS = [5, 10, 20];
@@ -134,6 +134,8 @@ interface PracticeViewProps {
   focusDurationMin: number;
   focusRemaining: number;
   focusRunning: boolean;
+  focusPlayBgm: boolean;
+  onToggleFocusPlayBgm: () => void;
   onSelectFocusPreset: (minutes: number) => void;
   onToggleFocusTimer: () => void;
   onResetFocusTimer: () => void;
@@ -191,6 +193,8 @@ export function PracticeView({
   focusDurationMin,
   focusRemaining,
   focusRunning,
+  focusPlayBgm,
+  onToggleFocusPlayBgm,
   onSelectFocusPreset,
   onToggleFocusTimer,
   onResetFocusTimer,
@@ -334,233 +338,275 @@ export function PracticeView({
         : subjects.filter((s) => getSubjectTheme(s.slug).stream === streamFilter);
 
     return (
-      <div className="space-y-7 animate-rise">
-        {/* Top Campus Bento: A+ Study Buddy + SPM Bounty (Left) & Focus Domain 25m (Right) */}
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* A+ Study Buddy & Scholar Rank / SPM Bounty Card */}
-          <div className="campus-card campus-stripes flex flex-col justify-between gap-5 rounded-2xl bg-white p-5 sm:p-6 lg:col-span-7">
-            <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-              {/* Clean Placeholder Avatar Slot for Custom Malaysian-Uniform Anime Mascot */}
-              <div className="relative flex-none">
-                {MASCOT_AVATAR_URL ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={MASCOT_AVATAR_URL}
-                    alt="A+ Study Buddy Mascot"
-                    className="h-24 w-24 rounded-2xl border-2 border-slate-900 bg-indigo-50 object-cover shadow-[3px_3px_0_#0F172A] sm:h-28 sm:w-28"
-                  />
-                ) : (
-                  <div
-                    aria-label="A+ Study Buddy custom mascot avatar slot"
-                    className="flex h-24 w-24 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-indigo-400 bg-indigo-50/75 p-2 text-center shadow-[3px_3px_0_rgba(79,70,229,0.16)] sm:h-28 sm:w-28"
-                  >
-                    <span className="grid h-10 w-10 place-items-center rounded-xl border-[1.5px] border-indigo-300 bg-white text-indigo-600">
-                      <ImagePlus className="h-5 w-5" />
-                    </span>
-                    <span className="mt-1.5 text-[10px] font-extrabold leading-tight text-indigo-700">
-                      Mascot Slot
-                    </span>
-                    <span className="text-[9px] font-semibold text-indigo-400">
-                      public/mascot.png
-                    </span>
-                  </div>
-                )}
-                <span className="absolute -right-1.5 -bottom-1.5 rounded-lg border-[1.5px] border-slate-900 bg-amber-400 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-slate-950">
-                  A+
-                </span>
-              </div>
+      <div className="space-y-8 animate-rise">
+        {/* Scenic Anime Campus Sky Hero Stage (Visual Novel Buddy + Bounty + Focus Domain) */}
+        <section className="relative overflow-hidden rounded-3xl border-2 border-slate-900 bg-sky-100 shadow-[5px_5px_0_#0F172A]">
+          {/* Makoto Shinkai-Style Sunlit Anime Sky Backdrop */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/campus-sky.webp"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-white/88 via-white/70 to-sky-900/10"
+          />
 
-              {/* Speech Quote & Companion Header */}
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-display text-base font-extrabold text-slate-900">
-                      A+ Study Buddy
-                    </span>
-                    <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-indigo-700 uppercase">
-                      {currentQuote.tag}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setQuoteIdx((n) => (n + 1) % BUDDY_QUOTES.length)}
-                    title="Next motivation quote"
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-500 transition hover:border-indigo-300 hover:text-indigo-700 cursor-pointer"
-                  >
-                    <RefreshCw className="h-3 w-3" /> Next
-                  </button>
-                </div>
-
-                <p className="mt-2 rounded-xl border-[1.5px] border-slate-200 bg-slate-50/90 px-3.5 py-2.5 text-sm font-semibold leading-relaxed text-slate-800">
-                  &ldquo;{currentQuote.line}&rdquo;
-                </p>
-              </div>
-            </div>
-
-            {/* Shonen-Inspired SPM Bounty & Scholar Rank Bar */}
-            <div className="rounded-xl border-[1.5px] border-slate-200 bg-slate-50/80 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={onOpenProgress}
-                    style={{
-                      backgroundColor: rankInfo.rank.badgeBg,
-                      color: rankInfo.rank.badgeColor,
-                      borderColor: `${rankInfo.rank.badgeColor}40`,
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border-[1.5px] px-2.5 py-1 text-xs font-extrabold transition hover:brightness-95 cursor-pointer"
-                  >
-                    <Award className="h-3.5 w-3.5" />
-                    Rank {rankInfo.rank.level} · {rankInfo.rank.title}
-                  </button>
-                  <span className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-extrabold text-amber-800">
-                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
-                    {academyStars.earned}/{academyStars.total} Stars
-                  </span>
-                </div>
-
-                <div className="text-right">
-                  <span className="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
-                    SPM Bounty
-                  </span>
-                  <div className="font-mono text-lg font-extrabold leading-none text-slate-900">
-                    {rankInfo.bounty.toLocaleString()} <span className="text-xs text-amber-600">PT</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-3">
-                <div className="h-2.5 w-full overflow-hidden rounded-full border border-slate-300 bg-white">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-500 transition-all duration-500"
-                    style={{ width: `${Math.max(6, rankInfo.pct)}%` }}
-                  />
-                </div>
-                <div className="mt-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-500">
-                  <span>
-                    {rankInfo.nextRank
-                      ? `Next rank: ${rankInfo.nextRank.title}`
-                      : "Max Scholar Rank achieved!"}
-                  </span>
-                  {rankInfo.nextRank && (
-                    <span className="font-mono font-bold text-indigo-700">
-                      {rankInfo.remaining.toLocaleString()} PT to go
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
+          {/* Drifting Pink Sakura Petals */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            <span
+              className="sakura-petal absolute top-4 left-[14%] h-2.5 w-3.5 rounded-full bg-pink-300/90"
+              style={{ animationDelay: "0s" }}
+            />
+            <span
+              className="sakura-petal absolute top-2 left-[42%] h-2 w-3 rounded-full bg-pink-200/95"
+              style={{ animationDelay: "1.8s" }}
+            />
+            <span
+              className="sakura-petal absolute top-6 left-[64%] h-2.5 w-3.5 rounded-full bg-pink-300/85"
+              style={{ animationDelay: "3.4s" }}
+            />
+            <span
+              className="sakura-petal absolute top-1 left-[82%] h-2 w-3 rounded-full bg-rose-200/90"
+              style={{ animationDelay: "5.1s" }}
+            />
           </div>
 
-          {/* Focus Domain (25m) & Quick Quest Card */}
-          <div className="campus-card flex flex-col justify-between gap-4 rounded-2xl bg-white p-5 sm:p-6 lg:col-span-5">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-wider text-indigo-600 uppercase">
-                  <Timer className="h-4 w-4" /> Focus Domain
+          <div className="relative z-10 grid grid-cols-1 gap-5 p-5 sm:p-6 lg:grid-cols-12">
+            {/* Left: Visual Novel Character Card (Aina) + SPM Bounty & Rank */}
+            <div className="flex flex-col justify-between gap-4 lg:col-span-7">
+              <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+                {/* Original Malaysian-Uniform Anime Character Portrait */}
+                <div className="relative flex-none">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={MASCOT_AVATAR_URL}
+                    alt="Aina — Jom A+ Study Buddy"
+                    width={156}
+                    height={156}
+                    className="h-32 w-32 rounded-2xl border-2 border-slate-900 bg-sky-50 object-cover shadow-[4px_4px_0_#0F172A] sm:h-36 sm:w-36"
+                  />
+                  <span className="anime-tag absolute -top-2 -left-2 rounded-md border-[1.5px] border-slate-900 bg-pink-500 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-[2px_2px_0_#0F172A]">
+                    <span>AINA</span>
+                  </span>
+                  <span className="absolute -right-2 -bottom-2 rounded-lg border-2 border-slate-900 bg-amber-400 px-2 py-0.5 font-mono text-[11px] font-extrabold text-slate-950 shadow-[2px_2px_0_#0F172A]">
+                    A+
+                  </span>
                 </div>
-                <div className="flex items-center gap-1">
-                  {FOCUS_PRESETS.map((p) => (
+
+                {/* Visual Novel Speech Box */}
+                <div className="w-full min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="anime-tag rounded-md border-[1.5px] border-slate-900 bg-indigo-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-[2px_2px_0_#0F172A]">
+                        <span>A+ Study Buddy</span>
+                      </span>
+                      <span className="anime-tag rounded-md border-[1.5px] border-slate-900 bg-amber-300 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-slate-950 uppercase">
+                        <span>{currentQuote.tag}</span>
+                      </span>
+                    </div>
                     <button
-                      key={p.minutes}
                       type="button"
-                      onClick={() => onSelectFocusPreset(p.minutes)}
-                      className={`rounded-lg px-2 py-0.5 font-mono text-[11px] font-bold transition cursor-pointer ${
-                        focusDurationMin === p.minutes
-                          ? "bg-indigo-600 text-white"
-                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                      }`}
+                      onClick={() => setQuoteIdx((n) => (n + 1) % BUDDY_QUOTES.length)}
+                      title="Next anime quote"
+                      className="cel-btn-sm inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-extrabold text-slate-900 cursor-pointer"
                     >
-                      {p.minutes}m
+                      <RefreshCw className="h-3 w-3 text-indigo-600" /> Next Line
                     </button>
-                  ))}
+                  </div>
+
+                  <div className="mt-2.5 rounded-2xl border-2 border-slate-900 bg-white/95 px-4 py-3 text-sm font-bold leading-relaxed text-slate-900 shadow-[3px_3px_0_#0F172A]">
+                    &ldquo;{currentQuote.line}&rdquo;
+                  </div>
                 </div>
               </div>
 
-              <div className="mt-3 flex items-baseline justify-between rounded-xl border-[1.5px] border-slate-200 bg-slate-50 px-4 py-3">
-                <div>
-                  <div className="font-mono text-3xl font-extrabold tracking-tight text-slate-900">
-                    {formatCountdown(focusRemaining)}
+              {/* Shonen-Style SPM Bounty & Scholar Rank HUD */}
+              <div className="rounded-2xl border-2 border-slate-900 bg-white/95 p-4 shadow-[3px_3px_0_#0F172A]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={onOpenProgress}
+                      style={{
+                        backgroundColor: rankInfo.rank.badgeBg,
+                        color: rankInfo.rank.badgeColor,
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border-[1.5px] border-slate-900 px-3 py-1 text-xs font-extrabold transition hover:-translate-y-0.5 cursor-pointer"
+                    >
+                      <Award className="h-3.5 w-3.5" />
+                      Rank {rankInfo.rank.level} · {rankInfo.rank.title}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onOpenProgress}
+                      className="inline-flex items-center gap-1 rounded-xl border-[1.5px] border-slate-900 bg-amber-100 px-2.5 py-1 text-xs font-extrabold text-amber-950 transition hover:-translate-y-0.5 cursor-pointer"
+                    >
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-600" />
+                      {academyStars.earned}/{academyStars.total} Stars
+                    </button>
                   </div>
-                  <div className="mt-0.5 text-[11px] font-semibold text-slate-500">
-                    {focusRunning
-                      ? "Domain active — stay locked in!"
-                      : focusRemaining === 0
-                        ? "Session complete! Great work."
-                        : "Zero-distraction timed study block"}
+
+                  <div className="text-right">
+                    <span className="text-[10px] font-extrabold tracking-widest text-indigo-600 uppercase">
+                      SPM BOUNTY
+                    </span>
+                    <div className="font-mono text-xl font-extrabold leading-none text-slate-900">
+                      {rankInfo.bounty.toLocaleString()}{" "}
+                      <span className="text-xs text-amber-600">PT</span>
+                    </div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={onResetFocusTimer}
-                  title="Reset timer"
-                  aria-label="Reset Focus Domain timer"
-                  className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-slate-400 hover:text-slate-900 cursor-pointer"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                </button>
+
+                <div className="mt-3">
+                  <div className="h-3 w-full overflow-hidden rounded-full border-[1.5px] border-slate-900 bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-indigo-600 via-sky-500 to-emerald-400 transition-all duration-500"
+                      style={{ width: `${Math.max(8, rankInfo.pct)}%` }}
+                    />
+                  </div>
+                  <div className="mt-1.5 flex items-center justify-between text-[11px] font-bold text-slate-600">
+                    <span>
+                      {rankInfo.nextRank
+                        ? `Next rank: ${rankInfo.nextRank.title}`
+                        : "Max Scholar Rank achieved!"}
+                    </span>
+                    {rankInfo.nextRank && (
+                      <span className="font-mono font-extrabold text-indigo-700">
+                        {rankInfo.remaining.toLocaleString()} PT to go
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <button
-                type="button"
-                onClick={onToggleFocusTimer}
-                className={`font-display cel-btn flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-extrabold text-white cursor-pointer ${
-                  focusRunning ? "bg-emerald-600" : "bg-indigo-600"
-                }`}
-              >
-                {focusRunning ? (
-                  <>
-                    <Pause className="h-4 w-4" /> Pause Focus Domain
-                  </>
-                ) : (
-                  <>
-                    <Zap className="h-4 w-4 fill-amber-300 text-amber-300" /> Enter Focus Domain (
-                    {focusDurationMin}m)
-                  </>
-                )}
-              </button>
+            {/* Right: Focus Domain (25m) + Auto Anime BGM Deck */}
+            <div className="flex flex-col justify-between gap-4 rounded-2xl border-2 border-slate-900 bg-white/95 p-5 shadow-[4px_4px_0_#0F172A] backdrop-blur lg:col-span-5">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="anime-tag inline-flex items-center gap-1 rounded-md border-[1.5px] border-slate-900 bg-slate-900 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-300 uppercase">
+                    <span className="inline-flex items-center gap-1">
+                      <Timer className="h-3 w-3" /> Focus Domain
+                    </span>
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {FOCUS_PRESETS.map((p) => (
+                      <button
+                        key={p.minutes}
+                        type="button"
+                        onClick={() => onSelectFocusPreset(p.minutes)}
+                        className={`rounded-lg border px-2 py-0.5 font-mono text-[11px] font-extrabold transition cursor-pointer ${
+                          focusDurationMin === p.minutes
+                            ? "border-slate-900 bg-indigo-600 text-white"
+                            : "border-slate-200 bg-slate-100 text-slate-600 hover:border-slate-900"
+                        }`}
+                      >
+                        {p.minutes}m
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-              <div className="grid grid-cols-2 gap-2">
+                <div className="mt-3 flex items-center justify-between rounded-xl border-[1.5px] border-slate-900/20 bg-gradient-to-br from-indigo-50/80 to-sky-50/60 px-4 py-3">
+                  <div>
+                    <div className="font-mono text-3xl font-extrabold tracking-tight text-slate-900">
+                      {formatCountdown(focusRemaining)}
+                    </div>
+                    <div className="mt-0.5 text-[11px] font-bold text-indigo-700">
+                      {focusRunning
+                        ? "Domain expanded — zero distraction!"
+                        : focusRemaining === 0
+                          ? "Domain cleared! Claim your rest."
+                          : "Timed study block with anime BGM"}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onResetFocusTimer}
+                    title="Reset timer"
+                    aria-label="Reset Focus Domain timer"
+                    className="grid h-8 w-8 place-items-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:border-slate-900 hover:text-slate-900 cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <label className="mt-2.5 flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-[11px] font-bold text-slate-700 cursor-pointer select-none">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Music2 className="h-3.5 w-3.5 text-pink-500" />
+                    Auto-play Anime Piano BGM
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={focusPlayBgm}
+                    onChange={onToggleFocusPlayBgm}
+                    className="h-3.5 w-3.5 rounded accent-indigo-600 cursor-pointer"
+                  />
+                </label>
+              </div>
+
+              <div className="space-y-2">
                 <button
                   type="button"
-                  disabled={loadingQuiz}
-                  onClick={onDailyQuest}
-                  className="cel-btn-sm flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-extrabold text-slate-950 cursor-pointer"
+                  onClick={onToggleFocusTimer}
+                  className={`font-display cel-btn flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-extrabold text-white cursor-pointer ${
+                    focusRunning ? "bg-emerald-600" : "bg-indigo-600"
+                  }`}
                 >
-                  {loadingQuiz ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  {focusRunning ? (
+                    <>
+                      <Pause className="h-4 w-4" /> Pause Focus Domain
+                    </>
                   ) : (
-                    <Play className="h-3.5 w-3.5 fill-slate-950" />
+                    <>
+                      <Zap className="h-4 w-4 fill-amber-300 text-amber-300" /> Enter Focus Domain (
+                      {focusDurationMin}m)
+                    </>
                   )}
-                  Daily 5-Q Quest
                 </button>
 
-                {progress.mistakes.length > 0 ? (
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={onOpenMistakes}
-                    className="cel-btn-sm flex items-center justify-center gap-1 rounded-xl bg-rose-50 px-3 py-2 text-xs font-extrabold text-rose-700 cursor-pointer"
+                    disabled={loadingQuiz}
+                    onClick={onDailyQuest}
+                    className="cel-btn-sm flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-extrabold text-slate-950 cursor-pointer"
                   >
-                    Fix {progress.mistakes.length} Mistakes
+                    {loadingQuiz ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Play className="h-3.5 w-3.5 fill-slate-950" />
+                    )}
+                    Daily 5-Q Quest
                   </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={onOpenMock}
-                    className="cel-btn-sm flex items-center justify-center gap-1 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-slate-900 cursor-pointer"
-                  >
-                    <Timer className="h-3.5 w-3.5 text-indigo-600" /> Mock Paper
-                  </button>
-                )}
+
+                  {progress.mistakes.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={onOpenMistakes}
+                      className="cel-btn-sm flex items-center justify-center gap-1 rounded-xl bg-pink-100 px-3 py-2 text-xs font-extrabold text-rose-900 cursor-pointer"
+                    >
+                      Fix {progress.mistakes.length} Mistakes
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onOpenMock}
+                      className="cel-btn-sm flex items-center justify-center gap-1 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-slate-900 cursor-pointer"
+                    >
+                      <Timer className="h-3.5 w-3.5 text-indigo-600" /> Mock Paper
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Campus Subjects Grid with Collectible A+ Mastery Stars */}
+        {/* Vibrant Cel-Shaded Campus Subjects Grid with Collectible A+ Mastery Stars */}
         <section>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -568,8 +614,7 @@ export function PracticeView({
                 SPM Subjects &amp; A+ Stars
               </h1>
               <p className="text-xs font-semibold text-slate-500">
-                Select any subject to open chapters, quizzes, essays &amp; notes. Earn 3 gold stars
-                per subject for A+ Mastery.
+                Select any subject to open chapters, quizzes, essays &amp; minimalist study notes.
               </p>
             </div>
 
@@ -581,10 +626,10 @@ export function PracticeView({
                     key={t.id}
                     type="button"
                     onClick={() => setStreamFilter(t.id)}
-                    className={`rounded-xl border-[1.5px] px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
+                    className={`rounded-xl border-2 px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
                       active
-                        ? "border-slate-900 bg-slate-900 text-white"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-indigo-400 hover:text-indigo-700"
+                        ? "border-slate-900 bg-slate-900 text-white shadow-[2px_2px_0_#4F46E5]"
+                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-900 hover:text-slate-900"
                     }`}
                   >
                     {t.label}
@@ -611,35 +656,33 @@ export function PracticeView({
                   key={s.slug}
                   type="button"
                   onClick={() => onOpenSubjectStudio(s.slug)}
-                  className={`campus-card-interactive group flex min-h-[126px] flex-col justify-between rounded-2xl bg-white p-4 text-left cursor-pointer ${
-                    isMastered ? "!border-emerald-400 bg-emerald-50/25" : ""
+                  style={{
+                    backgroundImage: `linear-gradient(145deg, ${theme.paper} 0%, #FFFFFF 58%)`,
+                  }}
+                  className={`campus-card-interactive group relative flex min-h-[132px] flex-col justify-between overflow-hidden rounded-2xl p-4 text-left cursor-pointer ${
+                    isMastered ? "!border-emerald-600" : ""
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span
-                      className="grid h-10 w-10 flex-none place-items-center rounded-xl border-[1.5px] transition group-hover:scale-105"
-                      style={{
-                        backgroundColor: s.tint,
-                        borderColor: `${theme.spine}45`,
-                        color: theme.spine,
-                      }}
+                      className="grid h-10 w-10 flex-none place-items-center rounded-xl border-2 border-slate-900 bg-white shadow-[2px_2px_0_#0F172A] transition group-hover:scale-105"
+                      style={{ color: theme.spine }}
                     >
                       <SubjectIcon slug={s.slug} className="h-5 w-5" />
                     </span>
 
                     <div className="flex flex-col items-end gap-1">
                       <span
-                        className={`font-mono rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
+                        className={`anime-tag rounded-md border border-slate-900/25 px-2 py-0.5 font-mono text-[10px] font-extrabold ${
                           isFullSpan
-                            ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200"
-                            : "bg-slate-100 text-slate-500"
+                            ? "bg-indigo-600 text-white"
+                            : "bg-white/90 text-slate-700"
                         }`}
                       >
-                        {span}
+                        <span>{span}</span>
                       </span>
-                      {/* Collectible 3-Star Academy Mastery Tracker */}
                       <div
-                        className="flex items-center gap-0.5"
+                        className="flex items-center gap-0.5 rounded-md bg-white/85 px-1.5 py-0.5"
                         aria-label={`${st.stars} of 3 A+ mastery stars`}
                       >
                         {[1, 2, 3].map((idx) => (
@@ -658,11 +701,11 @@ export function PracticeView({
 
                   <div className="mt-3">
                     <div className="flex items-center justify-between gap-1">
-                      <span className="font-display truncate text-[15px] font-extrabold text-slate-900 group-hover:text-indigo-700">
+                      <span className="font-display truncate text-[15.5px] font-extrabold text-slate-900 group-hover:text-indigo-700">
                         {s.short}
                       </span>
                       {isMastered && (
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9.5px] font-extrabold text-emerald-800">
+                        <span className="rounded-md border border-slate-900 bg-emerald-400 px-1.5 py-0.5 text-[9.5px] font-extrabold text-slate-950">
                           A+
                         </span>
                       )}
@@ -670,30 +713,30 @@ export function PracticeView({
 
                     {st.answered > 0 ? (
                       <div className="mt-1.5">
-                        <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+                        <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
                           <span>{s.counts.chapters} ch</span>
                           <span
-                            className={`font-mono ${
-                              isMastered ? "text-emerald-600" : "text-indigo-600"
+                            className={`font-mono font-extrabold ${
+                              isMastered ? "text-emerald-700" : "text-indigo-700"
                             }`}
                           >
                             {st.pct}%
                           </span>
                         </div>
-                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div className="mt-1 h-2 w-full overflow-hidden rounded-full border border-slate-900/30 bg-white">
                           <div
                             className="h-full rounded-full transition-all"
                             style={{
                               width: `${st.pct}%`,
-                              backgroundColor: isMastered ? "#10B981" : "#4F46E5",
+                              backgroundColor: isMastered ? "#10B981" : theme.spine,
                             }}
                           />
                         </div>
                       </div>
                     ) : (
-                      <div className="mt-1 flex items-center justify-between text-xs font-semibold text-slate-400">
+                      <div className="mt-1 flex items-center justify-between text-xs font-bold text-slate-600">
                         <span>{s.counts.chapters} chapters</span>
-                        <ArrowRight className="h-3.5 w-3.5 text-indigo-500 opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
+                        <ArrowRight className="h-4 w-4 text-slate-900 transition group-hover:translate-x-1" />
                       </div>
                     )}
                   </div>
